@@ -69,6 +69,14 @@ python evaluate.py
 
 The last two commands require a running server and accept an optional base URL. For optional UI tests install Playwright and Chromium, then run `python browser_test.py http://127.0.0.1:8000`. CHROME_BIN can select an installed Chromium executable.
 
+### Current public run · 25 December 2026
+
+[Walkthrough guide](WALKTHROUGH.md) · [Per-case public results](public-v2.json) · [Cart policy](policy.py)
+
+The deployed build passed 36 of 40 official sample first turns, with zero measured constraint violations, a mean of 3.075 tool calls, 451.625 ms mean chat latency and $0 external model cost. The run used three concurrent clients through a proxy after warm-up. The eight-tool remote SDK check, 15 local regression tests and both local browser widths passed. These results do not cover hidden tasks.
+
+Compared with the baseline, the mean number of tool calls fell by 71.1% after batching eligible menus. Each search can now return more data, and network timings vary. The live guest test also confirmed that a ₹300 limit survived a quantity change. Genie rejected a ₹572 edit and offered two portions for ₹184 after an explicit request.
+
 ### Initial deployment baseline · 25 December 2026
 
 All eight MCP tools passed the remote SDK checks in verify.py. A guest browser session previewed a ₹286 order, waited for approval and received the PLACED event. On the running service, the 40 sample first turns produced **36/40 successes**, zero measured violations, 10.625 tool calls per turn and 504.35 ms mean chat latency. External model API cost was $0. See [live-results.json](live-results.json). The remote run used the same scoring logic with three concurrent clients through a network proxy, excluding cold start. The standard script runs sequentially. Neither run predicts hidden test results.
