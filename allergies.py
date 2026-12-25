@@ -37,7 +37,26 @@ def unverified(text):
         text,
     ):
         return True
-    return bool(re.search(MEDICAL, text) and not exclusions(text))
+    if not re.search(MEDICAL, text):
+        return False
+    # A supported allergy must never mask a second unsupported ingredient.
+    for clause in re.split(r"[.;!?]", text):
+        if not re.search(MEDICAL, clause):
+            continue
+        if not exclusions(clause):
+            return True
+        if re.search(r"\b(?:allerg\w*|intoleran\w*)\b", clause):
+            ingredients = re.sub(
+                r"^.*?(?:allergic to|allergy to|intolerant to)\s+", "", clause
+            )
+            ingredients = re.split(
+                r"\b(?:please|order|bring|get|show|suggest|but)\b", ingredients
+            )[0]
+            if re.search(r"\b(?:and|or)\b|,", ingredients):
+                for label in re.split(r"\b(?:and|or)\b|,", ingredients):
+                    if label.strip() and not exclusions("avoid " + label):
+                        return True
+    return False
 
 
 def labelled(d):

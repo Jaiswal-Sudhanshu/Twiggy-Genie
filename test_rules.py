@@ -307,6 +307,90 @@ class Rules(unittest.TestCase):
             )
         )
 
+    def test_hinglish_requests(self):
+        for query in (
+            "Mujhe 300 rupaye ke andar kuch teekha chahiye, bina moongfali",
+            "₹300 tak kuch chatpata bhej do, peanut mat daalna",
+        ):
+            with self.subTest(query=query):
+                self.fresh()
+                cart = chat(self.c, query)[0]["preview"]
+                self.assertLessEqual(cart["total"], 300)
+                self.assertEqual(cart["items"][0]["quantity"], 1)
+                self.assertGreaterEqual(cart["items"][0]["spice_level"], 4)
+                self.assertIn("peanut", cart["exclusions"])
+
+    def test_hinglish_edits(self):
+        self.fresh(budget=1500)
+        chat(self.c, "mujhe ek dosa chahiye")
+        updated = chat(self.c, "isko do kar do")[0]["preview"]
+        self.assertEqual(updated["items"][0]["quantity"], 2)
+        chat(self.c, "dosa hata do")
+        self.assertFalse(self.tool("view_cart").json()["items"])
+
+    def test_suggestion_is_read_only(self):
+        query = "Compare lunch under ₹350"
+        choices = chat(self.c, query)[0]["choices"]
+        self.assertEqual(len(choices), 3)
+        self.assertFalse(self.tool("view_cart").json()["items"])
+        picked = chat(self.c, query, choice=choices[1]["id"])[0]["preview"]
+        self.assertEqual(picked["items"][0]["id"], choices[1]["id"])
+        self.assertEqual(picked["budget"], 350)
+        self.assertFalse(self.c.get("/api/orders").json())
+
+    def test_ineligible_choice(self):
+        query = "show paneer under ₹450"
+        key = chat(self.c, query)[0]["choices"][0]["id"]
+        chat(self.c, "no dairy please")
+        self.assertNotEqual(chat(self.c, query, choice=key)[0]["kind"], "preview")
+        self.assertFalse(self.tool("view_cart").json()["items"])
+
+    def test_rating_and_time(self):
+        result, calls = chat(
+            self.c, "show fastest veg meals rated 4.1+ within half an hour"
+        )
+        self.assertIn("search_restaurants", calls)
+        for d in result["choices"]:
+            self.assertLessEqual(d["eta_minutes"], 30)
+            self.assertGreaterEqual(co.restaurants[d["restaurant_id"]]["rating"], 4.1)
+
+    def test_conversational_negation(self):
+        for q in (
+            "paneer mat lana",
+            "do not order paneer",
+            "no chicken under 400",
+            "without paneer under 300",
+        ):
+            with self.subTest(query=q):
+                self.fresh(diet="nonveg")
+                chat(self.c, q)
+                self.assertFalse(self.tool("view_cart").json()["items"])
+
+    def test_compound_restriction(self):
+        chat(self.c, "order dosa")
+        chat(self.c, "I am allergic to peanuts and kiwi")
+        self.assertTrue(self.tool("view_cart").json()["blocked"])
+        self.assertTrue(self.tool("preview_order").is_error)
+
+    def test_ambiguous_alternative(self):
+        result = chat(self.c, "order paneer or dosa under ₹400")[0]
+        self.assertEqual(result["kind"], "clarify")
+        self.assertFalse(self.tool("view_cart").json()["items"])
+
+    def test_tightest_budget(self):
+        from language import normalize, slots
+
+        self.assertEqual(
+            slots(normalize("budget 500, dosa under Rs. 250 in 30 minutes"))[1:3],
+            (250, 30),
+        )
+
+    def test_mild_first_turn(self):
+        result = chat(
+            self.c, "I’m in the mood for something not too spicy at most 350 rupees"
+        )[0]
+        self.assertLessEqual(result["preview"]["items"][0]["spice_level"], 2)
+
 
 if __name__ == "__main__":
     unittest.main()

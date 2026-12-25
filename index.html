@@ -520,7 +520,9 @@
         border: 0;
         margin-top: 9px;
       }
-      aside:not(.drawer) { display: none; }
+      aside:not(.drawer) {
+        display: none;
+      }
       article.started {
         height: calc(100dvh - 94px);
         min-height: 460px;
@@ -567,6 +569,76 @@
         transition: none !important;
       }
     }
+    :focus-visible {
+      outline: 3px solid #087764;
+      outline-offset: 2px;
+    }
+    #setup {
+      background: #edf6ef;
+      color: #175440;
+      border: 0;
+      margin-top: 12px;
+      width: 100%;
+      text-align: left;
+      padding: 10px 14px;
+      font-size: 13px;
+    }
+    .started #setup,
+    [hidden] {
+      display: none !important;
+    }
+    .choices {
+      margin: 12px 0;
+    }
+    #voiceStatus {
+      text-align: center;
+      font-size: 12px;
+      color: #8c3215;
+    }
+    .option {
+      background: white;
+      border: 1px solid #e5e6de;
+      border-radius: 16px;
+      margin: 10px 0;
+      padding: 10px;
+    }
+    .option .food {
+      margin: 0;
+      padding: 4px;
+      border: 0;
+    }
+    .option button {
+      margin-top: 6px;
+      width: 100%;
+      padding: 8px;
+      color: #1b513f;
+      background: #eef7ee;
+      border: 0;
+    }
+    .option.pick {
+      border: 2px solid #267259;
+    }
+    .pick::before {
+      content: "On-device pick";
+      font-size: 12px;
+      color: #175440;
+      font-weight: 700;
+    }
+    .compare {
+      margin-top: 8px;
+    }
+    @media (max-width: 500px) {
+      .choices button {
+        padding: 10px;
+        font-size: 13px;
+      }
+      #setup {
+        font-size: 12px;
+      }
+      #hero p {
+        max-width: 68%;
+      }
+    }
   </style>
   <header>
     <div class="brand"><span class="logo">✦</span>Twiggy <em>Genie</em></div>
@@ -585,7 +657,8 @@
           <span class="tag">YOUR FOOD ASSISTANT</span>
           <h1>What are you<br />craving?</h1>
           <p>
-            Tell me your budget, tastes and time. You’ll review every order.
+            Try English or Hinglish. I’ll check your preferences and ask before
+            placing an order.
           </p>
           <svg viewBox="0 0 240 230" aria-hidden="true">
             <circle cx="130" cy="121" r="104" fill="#ffdbac" />
@@ -637,11 +710,14 @@
             />
           </svg>
         </div>
+        <button id="setup" type="button">
+          Set diet, allergies and budget →
+        </button>
         <div class="choices">
           <button>Spicy veg under ₹300 <b>→</b></button
-          ><button>Something mild for lunch <b>→</b></button
+          ><button>Compare lunch under ₹350 <b>→</b></button
           ><button>₹250 ke andar kuch teekha <b>→</b></button
-          ><button>Order my usual <b>→</b></button>
+          ><button>Show fastest veg meals <b>→</b></button>
         </div>
         <div id="messages" aria-live="polite"></div>
       </div>
@@ -651,7 +727,7 @@
           required
           maxlength="500"
           aria-label="Message Genie"
-          placeholder="Try “paneer under ₹350, no peanuts”"
+          placeholder="Try “dosa under ₹250”"
           autocomplete="off"
         /><button id="send" class="primary" aria-label="Send">↑</button>
       </form>
@@ -663,6 +739,7 @@
           Dictate order</button
         ><label><input type="checkbox" id="speak" />Read replies aloud</label>
       </div>
+      <span role="status" id="voiceStatus"></span>
       <footer>Simulated delivery · No payments or real orders</footer>
     </article>
     <aside id="side">
@@ -689,10 +766,10 @@
         <p>
           Use fictional details only. Allergen information is simulated.
           Optional dictation may send audio to your browser’s speech service.
-          This Singapore demo uses Neon PostgreSQL and a 24-hour login cookie. It stores your
-          profile, cart and simulated orders for ordering and tracking. Sign-up
-          also stores email and a salted password hash. No payment details are
-          needed.
+          This Singapore demo uses Neon PostgreSQL and a 24-hour login cookie.
+          It stores your profile, cart and simulated orders for ordering and
+          tracking. Sign-up also stores email and a salted password hash. No
+          payment details are needed.
         </p>
         <p>
           Expired guest records are removed on subsequent session creation.

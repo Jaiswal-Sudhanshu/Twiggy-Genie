@@ -6,7 +6,7 @@ import re
 import commerce as co
 from allergies import unverified
 from edits import resolve, unknown_words
-from language import slots
+from language import normalize, rating_filter, slots
 from policy import Limits
 from ranking import rank, vocabulary
 
@@ -23,19 +23,14 @@ def decline(message):
     return say("unavailable", message)
 
 
-async def respond(text, confirmation, emit):
-    s = (
-        text.lower()
-        .replace("’", "'")
-        .replace("non vegetarian", "nonveg")
-        .replace("non-vegetarian", "nonveg")
-        .replace("dairy-free", "dairy free")
-        .replace("dosas", "dosa")
-        .strip(" .!?")
-        .replace("biryanis", "biryani")
-        .replace("non-veg", "nonveg")
-        .replace("non veg", "nonveg")
+async def respond(text, confirmation, emit, choice=None):
+    s, min_rating = rating_filter(normalize(text))
+    browse = (
+        bool(re.search(r"\b(show|list|suggest|recommend|find|compare)\b", s))
+        and "order" not in s
     )
+    if choice and not browse:
+        return ask("Please request fresh suggestions before choosing a dish.")
 
     async def call(name, **args):
         emit(
@@ -194,6 +189,12 @@ async def respond(text, confirmation, emit):
             "updated",
             "I saved the restriction and checked the cart. What would you like?",
         )
+    if browse and re.search(
+        r"\b(usual|remove|swap|replace|double|milder|change|make it)\b", s
+    ):
+        return ask("Would you like a list of dishes or a change to your cart?")
+    if not browse and re.search(r"\bor\b",s):
+        return ask("Which one would you like me to add?")
     if "usual" in s or "reorder" in s:
         if lines:
             return ask("Your cart already has items. Start with an empty cart?")
@@ -211,8 +212,25 @@ async def respond(text, confirmation, emit):
             constraints=limits.model_dump(mode="json"),
         )
         return await preview()
+    if (
+        re.fullmatch(
+            r"(?:can you |please )?(?:make it |something )?(?:cheaper|less expensive|sasta|cheap)(?: please)?",
+            s,
+        )
+        and len(lines) == 1
+    ):
+        s = f"cheaper option for {lines[0]['quantity']}"
     cheaper = re.fullmatch(r"cheaper option for (\d+)", s)
-    swap = bool(cheaper) or bool(re.search(r"\b(swap|replace|milder)\b|less spicy", s))
+    swap = (
+        bool(cheaper)
+        or bool(re.search(r"\b(swap|replace)\b", s))
+        or bool(
+            lines
+            and re.fullmatch(
+                r"(?:make it |something )?(?:milder|less spicy)(?: please)?", s
+            )
+        )
+    )
     edit = bool(re.search(r"make (it|that)|change quantity|^remove|^double", s))
     if swap or edit:
         old = resolve(lines, s)
@@ -311,14 +329,19 @@ async def respond(text, confirmation, emit):
     mild = bool(re.search("mild|less spicy|not spicy|non spicy|kam mirch", s))
     words = set(re.findall("[a-z]+", s))
     terms = words & (vocabulary - {"veg", "butter", "masala", "dum", "egg"})
+    if "butter" in words and words.intersection({"paneer", "chicken"}):
+        terms.add("butter")
     if "egg" in words and "egg" not in banned:
         terms.add("egg")
     if re.search(r"\b(don't|do not|never) (add|order|buy|place)", s):
         return decline("I left your cart unchanged.")
     if "peanut" in banned and "chikki" not in words:
         terms.discard("peanut")
-    if "no chicken" in s:
-        return ask("Would you like a vegetarian option?")
+    if re.search(
+        r"\b(?:no|not|without|avoid|exclude|skip)\s+(?:the\s+)?(?:chicken|meat|nonveg|fish|mutton|paneer|biryani|dosa|prawn|rice)\b",
+        s,
+    ):
+        return ask("Which alternative dish would you like?")
     named = next(
         (
             r
@@ -339,7 +362,8 @@ async def respond(text, confirmation, emit):
             "I couldn’t match that request to the menu. Which dish or cuisine would you like?"
         )
     if not (
-        named
+        browse
+        or named
         or terms
         or cuisine
         or veg
@@ -356,6 +380,7 @@ async def respond(text, confirmation, emit):
         veg=veg,
         max_price=remaining // qty,
         max_eta=eta,
+        min_rating=min_rating,
         include_matches=True,
     )
     if cheaper:
@@ -418,15 +443,42 @@ async def respond(text, confirmation, emit):
         return decline(
             f"No eligible match in {p.city} within ₹{remaining} for this cart. Try another dish or a different delivery time."
         )
+    if choice:
+        options = [d for d in options if d["id"] == choice and browse]
+        if not options:
+            return ask(
+                "That option no longer matches. Would you like fresh suggestions?"
+            )
+
+    def score(d):
+        if "fastest" in words:
+            return -d["eta_minutes"]
+        if words & {"cheapest", "cheap"}:
+            return -d["price"]
+        return rank(d, s)
+
     best = max(
         options,
-        key=lambda d: rank(d, s),
+        key=score,
     )
-    if re.search(r"\b(show|list|suggest|recommend|find)\b", s) and "order" not in s:
+    if browse and not choice:
+        picks = []
+        seen = set()
+        for d in sorted(options, key=score, reverse=True):
+            name = d["name"].split(" (")[0]
+            if name in seen:
+                continue
+            seen.add(name)
+            picks.append(
+                dict(d, restaurant_name=co.restaurants[d["restaurant_id"]]["name"])
+            )
+            if len(picks) == 3:
+                break
         return say(
             "suggestion",
-            dish=best,
-            message=f"{best['name']} costs ₹{best['price']} and takes {best['eta_minutes']} minutes. Say “order {best['name']}” to add it.",
+            choices=picks,
+            quantity=qty,
+            message=f"I found {len(picks)} matching {'options' if len(picks) > 1 else 'option'} for {qty}. Choose a dish to preview your cart.",
         )
     checked = await call("get_menu", restaurant_id=best["restaurant_id"])
     if not checked["is_open"] or not any(

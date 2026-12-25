@@ -272,6 +272,7 @@ async def events(key: str):
 class Message(BaseModel):
     text: str = Field(min_length=1, max_length=500)
     confirmation_id: str | None = None
+    choice: str | None = Field(None, pattern=r"^D[0-9]{4}$")
 
 
 @app.post("/api/chat")
@@ -281,7 +282,9 @@ async def chat(msg: Message):
 
         async def work():
             try:
-                result = await respond(msg.text, msg.confirmation_id, q.put_nowait)
+                result = await respond(
+                    msg.text, msg.confirmation_id, q.put_nowait, msg.choice
+                )
             except (ToolError, ValueError) as exc:
                 result = {"kind": "error", "message": str(exc)[:220]}
             except Exception:  # noqa: BLE001 - finish SSE without exposing internal errors

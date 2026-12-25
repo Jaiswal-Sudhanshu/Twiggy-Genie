@@ -40,4 +40,60 @@ with sync_playwright() as p:
         page.click("#send")
         page.wait_for_selector("text=● CANCELLED")
         print(width, "passed")
+    # Exercise integration and failure paths without uploading audio or downloading models.
+    for answer in ["1", "place_order"]:
+        page = b.new_page(viewport={"width": 360, "height": 800})
+        page.on("dialog", lambda d: d.accept())
+        page.add_init_script("""
+        window.SpeechRecognition=class {
+          start(){
+            if(window.deny) throw new Error("permission denied");
+            this.onresult({results:[[{transcript:"Compare lunch under ₹350"}]]});
+            this.onend();
+          }
+        };
+        Object.defineProperty(window,"speechSynthesis",{value:{cancel(){},speak(u){window.readback=u.text}}});
+        window.SpeechSynthesisUtterance=class {constructor(text){this.text=text}};
+        window.LanguageModel={
+          availability:async()=>"available",
+          create:async()=>({prompt:async()=>window.answer,destroy(){}})
+        };
+        """)
+        page.goto(sys.argv[1])
+        page.wait_for_selector("#prefs:not(:empty)", state="attached")
+        page.evaluate("v=>window.answer=v", answer)
+        page.click("#mic")
+        assert page.input_value("#q") == "Compare lunch under ₹350"
+        assert page.locator("#messages").inner_text() == ""
+        page.check("#speak")
+        page.click("#send")
+        page.wait_for_selector(".compare")
+        page.wait_for_selector("#send:enabled")
+        assert "matching" in page.evaluate("window.readback")
+        assert page.locator(".option").count() == 3
+        page.click(".compare")
+        if answer == "1":
+            page.wait_for_selector(".pick")
+            assert (
+                page.locator(".option")
+                .nth(1)
+                .evaluate("e=>e.classList.contains('pick')")
+            )
+        else:
+            page.wait_for_selector("text=AI unavailable")
+            assert not page.locator(".pick").count()
+        assert page.locator("#total").text_content() == "₹0"
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        page.locator(".option button").nth(1).click()
+        page.get_by_text("Yes", exact=True).wait_for()
+        page.wait_for_selector("#send:enabled")
+        assert page.locator("#count").text_content() == "1 item"
+        page.evaluate("window.deny=true")
+        page.click("#mic")
+        page.wait_for_selector("text=Microphone unavailable")
+        assert page.is_enabled("#mic")
+        page.close()
+    print(
+        "Simulated dictation, speech output, microphone denial and model boundary passed"
+    )
     b.close()
