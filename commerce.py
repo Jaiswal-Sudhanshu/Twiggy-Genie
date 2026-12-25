@@ -16,6 +16,7 @@ from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import BaseModel, Field, field_validator
 
+from allergies import labelled
 from policy import Limits
 
 
@@ -38,6 +39,7 @@ restaurants = {
 dishes = {d["id"]: d for d in load("dishes")}
 menus = {r: [] for r in restaurants}
 for d in dishes.values():
+    d["allergens"] = labelled(d)
     menus[d["restaurant_id"]].append(d)
 
 
@@ -192,10 +194,13 @@ class Menu(BaseModel):
 
 
 class Line(Dish):
+    restaurant_name: str = ""
     quantity: int
 
 
 class Cart(BaseModel):
+    exclusions: list[str] = Field(default_factory=list)
+    blocked: bool = False
     items: list[Line]
     total: int
     budget: int
@@ -246,6 +251,12 @@ def search_restaurants(
     """Open restaurants in your delivery city. ETA and price reflect matching eligible dishes."""
     with db() as c:
         p = profile(c)
+        safety = active_limits(c)
+        p.allergens = sorted(set(p.allergens) | safety.avoid)
+        if safety.jain:
+            p.diet = "jain"
+        elif safety.veg and p.diet != "jain":
+            p.diet = "veg"
     out = []
     for r in restaurants.values():
         if (
@@ -282,10 +293,45 @@ def get_menu(restaurant_id: str) -> Menu:
     """List diet and allergy filtered dishes, including ETA."""
     with db() as c:
         p = profile(c)
+        safety = active_limits(c)
+        p.allergens = sorted(set(p.allergens) | safety.avoid)
+        if safety.jain:
+            p.diet = "jain"
+        elif safety.veg and p.diet != "jain":
+            p.diet = "veg"
     r = restaurants.get(restaurant_id)
     if not r or r["city"] != p.city:
         raise ValueError("Outside service area or unknown restaurant")
     return Menu(restaurant_id=restaurant_id, is_open=r["is_open"], dishes=menu(r, p))
+
+
+def safety_only(limits):
+    return Limits(
+        avoid=limits.avoid, veg=limits.veg, jain=limits.jain, blocked=limits.blocked
+    )
+
+
+def apply_restrictions(extra):
+    """Persist safety even on empty carts, invalidate prior consent and remove conflicts atomically."""
+    with db() as c:
+        u = current(c)
+        before = active_limits(c)
+        after = before.merge(safety_only(extra))
+        p = profile(c)
+        cart = json.loads(u["cart"])
+        removed = []
+        for key in list(cart):
+            try:
+                summary({key: cart[key]}, p, after)
+            except ValueError:
+                removed.append(dishes[key]["name"])
+                del cart[key]
+        if after != before or removed:
+            c.execute(
+                "UPDATE users SET limits=?,cart=?,confirmation=NULL,waiting=0 WHERE id=?",
+                (after.model_dump_json(), json.dumps(cart), uid.get()),
+            )
+        return after, removed
 
 
 def summary(cart, p, limits):
@@ -298,7 +344,12 @@ def summary(cart, p, limits):
         if not r["is_open"] or r["city"] != p.city:
             raise ValueError("Closed or outside service area")
         lines.append(
-            Line(**d, quantity=n, eta_minutes=travel(r, p) + d["prep_minutes"])
+            Line(
+                **d,
+                restaurant_name=r["name"],
+                quantity=n,
+                eta_minutes=travel(r, p) + d["prep_minutes"],
+            )
         )
     for line in lines:
         limits.validate_line(line)
@@ -310,6 +361,8 @@ def summary(cart, p, limits):
         raise ValueError(f"₹{total} exceeds your ₹{budget} cart budget.")
     return Cart(
         items=lines,
+        exclusions=sorted(set(p.allergens) | limits.avoid),
+        blocked=limits.blocked,
         total=total,
         budget=budget,
         eta_minutes=max((d.eta_minutes for d in lines), default=0),
@@ -340,7 +393,11 @@ def add_to_cart(
             cart[dish_id] = n
         else:
             del cart[dish_id]
-        limits = active_limits(c).merge(constraints or Limits()) if cart else Limits()
+        limits = (
+            active_limits(c).merge(constraints or Limits())
+            if cart
+            else safety_only(active_limits(c))
+        )
         result = summary(cart, profile(c), limits)
         c.execute(
             "UPDATE users SET cart=?,limits=?,confirmation=NULL,waiting=0 WHERE id=?",
@@ -410,8 +467,8 @@ def place_order(confirmation_id: str, confirm_high_value: bool = False) -> Order
                 (key, uid.get(), time.time(), cart.model_dump_json()),
             )
             c.execute(
-                "UPDATE users SET cart='{}',limits='{}',confirmation=NULL,waiting=0 WHERE id=?",
-                (uid.get(),),
+                "UPDATE users SET cart='{}',limits=?,confirmation=NULL,waiting=0 WHERE id=?",
+                (safety_only(active_limits(c)).model_dump_json(), uid.get()),
             )
             return Order(**cart.model_dump(), order_id=key, status="PLACED")
     raise ValueError("Second approval required above ₹2000. Ask the user again.")

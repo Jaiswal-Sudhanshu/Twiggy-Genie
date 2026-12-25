@@ -208,6 +208,102 @@ class Rules(unittest.TestCase):
         )
         self.assertFalse(self.tool("view_cart").json()["items"])
 
+    def test_allergy_declarations(self):
+        from allergies import exclusions
+
+        for text, expected in [
+            ("I have a peanut allergy", "peanut"),
+            ("I'm lactose intolerant", "dairy"),
+            ("milk allergy", "dairy"),
+            ("allergic to prawns", "shellfish"),
+            ("avoid cashews", "tree_nut"),
+            ("I have coeliac disease", "gluten"),
+            ("soy-free", "soy"),
+            ("no eggs", "egg"),
+            ("allergy to groundnuts", "peanut"),
+        ]:
+            with self.subTest(query=text):
+                self.assertIn(expected, exclusions(text))
+
+    def test_incompatible_orders(self):
+        for q in (
+            "I have a peanut allergy, order peanut chikki",
+            "Paneer under ₹400. I have a dairy allergy.",
+            "I'm lactose intolerant, order paneer",
+            "order pizza under ₹300",
+            "get me sushi",
+            "don't order a dosa",
+        ):
+            with self.subTest(query=q):
+                self.fresh(budget=1000)
+                self.assertNotEqual(chat(self.c, q)[0]["kind"], "preview")
+                self.assertFalse(self.tool("view_cart").json()["items"])
+
+    def test_allergy_after_preview(self):
+        self.fresh(budget=1000)
+        before = chat(self.c, "order paneer")[0]["preview"]
+        self.assertEqual(chat(self.c, "no dairy please")[0]["kind"], "updated")
+        self.assertFalse(self.tool("view_cart").json()["items"])
+        self.assertTrue(
+            self.tool("place_order", confirmation_id=before["confirmation_id"]).is_error
+        )
+        self.assertTrue(
+            self.tool("add_to_cart", dish_id=before["items"][0]["id"]).is_error
+        )
+        self.assertNotEqual(chat(self.c, "preview")[0]["kind"], "preview")
+        self.assertNotEqual(chat(self.c, "order paneer")[0]["kind"], "preview")
+
+    def test_missing_edit_target(self):
+        chat(self.c, "spicy veg under ₹300")
+        original = self.tool("view_cart").json()
+        for q in (
+            "remove the pizza",
+            "swap pizza for paneer",
+            "remove second item",
+            "don't remove it",
+        ):
+            with self.subTest(query=q):
+                chat(self.c, q)
+                self.assertEqual(self.tool("view_cart").json(), original)
+
+    def test_positional_mismatch(self):
+        chat(self.c, "order paneer")
+        original = self.tool("view_cart").json()
+        self.assertTrue(original["items"])
+        chat(self.c, "remove the first pizza")
+        self.assertEqual(self.tool("view_cart").json(), original)
+
+    def test_time_is_not_price(self):
+        from language import slots
+
+        self.assertEqual(slots("dosa under 30 minutes under ₹300")[1:3], (300, 30))
+
+    def test_preserve_heat(self):
+        chat(self.c, "spicy veg under ₹300")
+        new = chat(self.c, "cheaper option for 2")[0]["preview"]
+        self.assertGreaterEqual(new["items"][0]["spice_level"], 4)
+        self.assertLessEqual(new["total"], 300)
+        self.assertEqual(new["items"][0]["quantity"], 2)
+
+    def test_unknown_allergy_blocks_preview(self):
+        chat(self.c, "one dosa")
+        chat(self.c, "I have a kiwi allergy")
+        self.assertTrue(self.tool("view_cart").json()["blocked"])
+        self.assertTrue(self.tool("preview_order").is_error)
+
+    def test_safety_on_empty_cart(self):
+        chat(self.c, "I have a peanut allergy")
+        self.assertIn("peanut", self.tool("view_cart").json()["exclusions"])
+        self.assertFalse(
+            any(
+                "peanut" in d["allergens"]
+                for r in self.tool("search_restaurants", include_matches=True).json()[
+                    "restaurants"
+                ]
+                for d in r["matches"]
+            )
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

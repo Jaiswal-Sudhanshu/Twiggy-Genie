@@ -83,6 +83,11 @@ def script():
 
 @app.get("/health")
 def health():
+    try:
+        with sqlite3.connect(co.dbpath, timeout=1) as connection:
+            connection.execute("SELECT id FROM users LIMIT 1").fetchone()
+    except sqlite3.Error:
+        raise HTTPException(503, "Storage unavailable") from None
     return {"restaurants": len(co.restaurants), "dishes": len(co.dishes)}
 
 

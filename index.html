@@ -388,6 +388,185 @@
       color: #356149;
       line-height: 1.6;
     }
+
+    .started #hero,
+    .started .choices {
+      display: none;
+    }
+    .started #threadbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      border-bottom: 1px solid #eee;
+      padding-bottom: 12px;
+    }
+    #threadbar,
+    #mobileCart,
+    #closeCart {
+      display: none;
+    }
+    .food {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      background: white;
+      border: 1px solid #e6e6dc;
+      border-radius: 14px;
+      padding: 12px;
+      margin: 10px 0;
+    }
+    .food svg {
+      width: 56px;
+      flex: none;
+      height: 56px;
+      position: static;
+    }
+    .food small {
+      display: block;
+      line-height: 1.55;
+    }
+    .food .labels {
+      color: #884221;
+      font-weight: 600;
+    }
+    .food b {
+      font-size: 15px;
+    }
+    #items .food {
+      border: 0;
+      padding: 0;
+    }
+    #items .food svg {
+      width: 40px;
+      height: 40px;
+    }
+    #items .row {
+      margin: 10px 0;
+    }
+    .bubble {
+      max-width: min(94%, 580px);
+    }
+    .bubble:not(.mine) {
+      background: #f4f6ef;
+    }
+    .bubble button {
+      min-height: 42px;
+    }
+    .progress {
+      display: flex;
+      gap: 4px;
+      margin: 10px 0;
+    }
+    .progress i {
+      flex: 1;
+      background: #d6dcd3;
+      border-radius: 8px;
+      height: 6px;
+    }
+    .progress i.done {
+      background: #278158;
+    }
+    .pending:empty::before {
+      content: "Checking the menu…";
+      color: #536052;
+    }
+    #speech {
+      font-size: 12px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 14px;
+    }
+    #speech button {
+      padding: 5px;
+      font-size: 12px;
+      color: #3b5e4b;
+    }
+    #speech label {
+      margin: 0;
+    }
+    #speech input {
+      width: auto;
+      vertical-align: middle;
+    }
+    #mic[hidden],
+    #speech[hidden] {
+      display: none;
+    }
+    .primary,
+    .primary:hover {
+      background: #bd3c17;
+      border-color: #bd3c17;
+    }
+    .primary:hover {
+      background: #9c300e;
+    }
+    #hero {
+      background: #fff0de;
+    }
+    #items button {
+      min-width: 40px;
+      min-height: 40px;
+    }
+    #notice {
+      overflow-wrap: anywhere;
+    }
+    @media (max-width: 830px) {
+      #mobileCart {
+        display: block;
+        color: #fff;
+        background: #163d33;
+        border: 0;
+        margin-top: 9px;
+      }
+      aside:not(.drawer) { display: none; }
+      article.started {
+        height: calc(100dvh - 94px);
+        min-height: 460px;
+      }
+      .started #threadbar {
+        margin-bottom: 4px;
+        padding-bottom: 5px;
+      }
+      #q {
+        font-size: 16px;
+      }
+      .food {
+        gap: 8px;
+        padding: 9px;
+      }
+      .food svg {
+        width: 38px;
+        height: 38px;
+      }
+      .bubble {
+        padding: 12px;
+      }
+      #composer {
+        margin-top: 6px;
+      }
+      aside.drawer {
+        position: fixed;
+        z-index: 5;
+        inset: auto 0 0;
+        max-height: 85dvh;
+        overflow-y: auto;
+        border-radius: 24px 24px 0 0;
+        box-shadow: 0 -20px 300px 100vh #112a2455;
+      }
+      aside.drawer #closeCart {
+        display: block;
+      }
+      #speech {
+        margin-top: 3px;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * {
+        transition: none !important;
+      }
+    }
   </style>
   <header>
     <div class="brand"><span class="logo">✦</span>Twiggy <em>Genie</em></div>
@@ -398,6 +577,9 @@
   </header>
   <main>
     <article>
+      <div id="threadbar">
+        <b>✦ Genie</b><button id="prompts">Show suggestions</button>
+      </div>
       <div id="scroll">
         <div id="hero">
           <span class="tag">YOUR FOOD ASSISTANT</span>
@@ -473,9 +655,18 @@
           autocomplete="off"
         /><button id="send" class="primary" aria-label="Send">↑</button>
       </form>
+      <button id="mobileCart" aria-controls="side" aria-expanded="false">
+        Your cart
+      </button>
+      <div id="speech" hidden>
+        <button class="plain" id="mic" type="button" hidden>
+          Dictate order</button
+        ><label><input type="checkbox" id="speak" />Read replies aloud</label>
+      </div>
       <footer>Simulated delivery · No payments or real orders</footer>
     </article>
-    <aside>
+    <aside id="side">
+      <button id="closeCart">Back to chat</button>
       <div class="row">
         <h2>Your cart</h2>
         <span class="pill" id="count">0 items</span>
@@ -496,10 +687,12 @@
       <details class="privacy">
         <summary>Privacy &amp; demo data</summary>
         <p>
-          Use fictional details only. This Singapore demo uses a 24-hour login
-          cookie. It stores your profile, cart and simulated orders for ordering
-          and tracking. Sign-up also stores email and a salted password hash. No
-          payment details are needed.
+          Use fictional details only. Allergen information is simulated.
+          Optional dictation may send audio to your browser’s speech service.
+          This Singapore demo uses a 24-hour login cookie. It stores your
+          profile, cart and simulated orders for ordering and tracking. Sign-up
+          also stores email and a salted password hash. No payment details are
+          needed.
         </p>
         <p>
           Expired guest records are removed on subsequent session creation.
@@ -517,6 +710,10 @@
       <button class="close" type="button">Close</button>
     </div>
     <form id="profile">
+      <p class="muted">
+        Saving resets your cart and chat restrictions. Include all allergies in
+        this profile.
+      </p>
       <label
         >City<select name="city">
           <option>Bengaluru</option>
@@ -566,7 +763,7 @@
           placeholder="peanut, dairy"
       /></label>
       <p class="muted">peanut, tree_nut, dairy, soy, egg, shellfish, gluten</p>
-      <br /><button class="primary">Save and clear cart</button>
+      <br /><button class="primary">Save and reset cart restrictions</button>
     </form>
   </dialog>
   <dialog id="auth">

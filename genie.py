@@ -4,6 +4,8 @@ import json
 import re
 
 import commerce as co
+from allergies import unverified
+from edits import resolve, unknown_words
 from language import slots
 from policy import Limits
 from ranking import rank, vocabulary
@@ -24,6 +26,11 @@ def decline(message):
 async def respond(text, confirmation, emit):
     s = (
         text.lower()
+        .replace("’", "'")
+        .replace("non vegetarian", "nonveg")
+        .replace("non-vegetarian", "nonveg")
+        .replace("dairy-free", "dairy free")
+        .replace("dosas", "dosa")
         .strip(" .!?")
         .replace("biryanis", "biryani")
         .replace("non-veg", "nonveg")
@@ -59,6 +66,39 @@ async def respond(text, confirmation, emit):
             "SELECT * FROM orders WHERE owner=? ORDER BY created DESC LIMIT 1",
             (co.uid.get(),),
         ).fetchone()
+    qty, cap, eta, banned = slots(s)
+    extra = Limits(
+        avoid=banned,
+        veg=bool(re.search(r"\b(veg|vegetarian|shakahari|jain)\b", s)),
+        jain=bool(re.search(r"\bjain\b", s)),
+        blocked=unverified(s),
+    )
+    if extra != Limits():
+        previous, removed = co.apply_restrictions(extra)
+        if previous.blocked:
+            return decline(
+                "I cannot verify that restriction. Checkout is paused. Review your preferences to reset the demo cart."
+            )
+        if removed:
+            return say(
+                "updated",
+                "I removed "
+                + ", ".join(removed)
+                + " because of the new restriction. Your previous checkout approval is invalid. What would you like instead?",
+            )
+    if re.search(
+        r"\b(?:do not|don't|never|dont|please don't)\s+(?:add|order|buy|place|remove|swap|cancel|change|confirm|checkout|double|replace)",
+        s,
+    ):
+        with co.db() as c:
+            c.execute(
+                "UPDATE users SET confirmation=NULL,waiting=0 WHERE id=?",
+                (co.uid.get(),),
+            )
+        return say(
+            "stopped",
+            "I left your cart and orders unchanged. Review the cart before ordering.",
+        )
     if s in (
         "yes",
         "confirm",
@@ -126,7 +166,6 @@ async def respond(text, confirmation, emit):
             if lines
             else ask("Your cart is empty. What would you like?")
         )
-    qty, cap, eta, banned = slots(s)
     explicit_budget = cap < 100000
     limits = previous.merge(
         Limits(
@@ -138,9 +177,22 @@ async def respond(text, confirmation, emit):
         )
     )
     cap, eta, banned = limits.budget, limits.minutes, limits.avoid
-    if re.search(r"\b(vegan|keto|halal|kosher|sesame|mustard|celery)\b", s):
-        return decline(
-            "The catalogue cannot verify that restriction. I haven’t added anything."
+    if limits.blocked:
+        return decline("Unverified restriction. Review preferences before ordering.")
+    if (
+        banned
+        and not re.search(
+            r"\b(?:order|add|buy|bring|get|want|need|show|find|recommend|lunch|dinner|breakfast|something|food|swap|replace)\b",
+            s,
+        )
+        and not (
+            set(re.findall("[a-z]+", s))
+            & (vocabulary - {"egg", "peanut", "veg", "prawn", "crab"})
+        )
+    ):
+        return say(
+            "updated",
+            "I saved the restriction and checked the cart. What would you like?",
         )
     if "usual" in s or "reorder" in s:
         if lines:
@@ -163,18 +215,17 @@ async def respond(text, confirmation, emit):
     swap = bool(cheaper) or bool(re.search(r"\b(swap|replace|milder)\b|less spicy", s))
     edit = bool(re.search(r"make (it|that)|change quantity|^remove|^double", s))
     if swap or edit:
-        selected = (
-            [
-                d
-                for d in lines
-                if any(w in s for w in d["name"].lower().split() if len(w) > 3)
-            ]
-            if len(lines) > 1
-            else lines
-        )
-        if len(selected) != 1:
-            return ask("Which dish should I change?")
-        old = selected[0]
+        old = resolve(lines, s)
+        if not old:
+            return ask(
+                "I couldn’t identify that item in your cart. Which dish should I change?"
+            )
+        if (
+            swap
+            and not cheaper
+            and not re.search(r"\b(?:for|with|milder)\b|less spicy", s)
+        ):
+            return ask("What would you like instead?")
         if edit and not swap:
             if s.startswith("remove"):
                 qty = 0
@@ -264,7 +315,7 @@ async def respond(text, confirmation, emit):
         terms.add("egg")
     if re.search(r"\b(don't|do not|never) (add|order|buy|place)", s):
         return decline("I left your cart unchanged.")
-    if "peanut" in banned:
+    if "peanut" in banned and "chikki" not in words:
         terms.discard("peanut")
     if "no chicken" in s:
         return ask("Would you like a vegetarian option?")
@@ -282,6 +333,11 @@ async def respond(text, confirmation, emit):
         )
     if named:
         terms = set(re.findall("[a-z]+", s.replace(named["name"].lower(), ""))) & terms
+    request = s.replace(named["name"].lower(), "") if named else s
+    if not cheaper and unknown_words(request, vocabulary):
+        return ask(
+            "I couldn’t match that request to the menu. Which dish or cuisine would you like?"
+        )
     if not (
         named
         or terms
@@ -302,6 +358,9 @@ async def respond(text, confirmation, emit):
         max_eta=eta,
         include_matches=True,
     )
+    if cheaper:
+        spicy = old["spice_level"] >= 4
+        mild = old["spice_level"] <= 2
     options = []
     alternatives = []
     for r in found["restaurants"]:
@@ -333,12 +392,17 @@ async def respond(text, confirmation, emit):
                 spicy
                 and d["spice_level"] < 4
                 or mild
-                and not swap
+                and (not swap or cheaper)
                 and d["spice_level"] > 2
             ):
                 continue
             if swap and (
-                d["id"] == old["id"] or mild and d["spice_level"] >= old["spice_level"]
+                d["id"] == old["id"]
+                or mild
+                and not cheaper
+                and d["spice_level"] >= old["spice_level"]
+                or cheaper
+                and d["price"] >= old["price"]
             ):
                 continue
             if terms.issubset(set(re.findall("[a-z]+", d["name"].lower()))):
@@ -361,7 +425,8 @@ async def respond(text, confirmation, emit):
     if re.search(r"\b(show|list|suggest|recommend|find)\b", s) and "order" not in s:
         return say(
             "suggestion",
-            f"{best['name']} costs ₹{best['price']} and takes {best['eta_minutes']} minutes. Say “order {best['name']}” to add it.",
+            dish=best,
+            message=f"{best['name']} costs ₹{best['price']} and takes {best['eta_minutes']} minutes. Say “order {best['name']}” to add it.",
         )
     checked = await call("get_menu", restaurant_id=best["restaurant_id"])
     if not checked["is_open"] or not any(

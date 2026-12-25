@@ -9,6 +9,7 @@ class Limits(BaseModel):
     avoid: frozenset[str] = frozenset()
     veg: bool = False
     jain: bool = False
+    blocked: bool = False
 
     def merge(self, other):
         return Limits(
@@ -17,9 +18,14 @@ class Limits(BaseModel):
             avoid=self.avoid | other.avoid,
             veg=self.veg or other.veg,
             jain=self.jain or other.jain,
+            blocked=self.blocked or other.blocked,
         )
 
     def validate_line(self, d):
+        if self.blocked:
+            raise ValueError(
+                "Unverified restriction. Review preferences before ordering."
+            )
         if self.avoid.intersection(d.allergens):
             raise ValueError(
                 "Conflicts with an allergen excluded in this conversation."

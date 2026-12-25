@@ -36,13 +36,7 @@ async function refresh() {
   let count = 0;
   for (const d of c.items) {
     count += d.quantity;
-    add($("items"), "b", d.name);
-    add(
-      $("items"),
-      "p",
-      d.restaurant_id + " · " + d.veg_type + " · Spice " + d.spice_level + "/5",
-      "muted",
-    );
+    dishCard($("items"), d);
     const row = add($("items"), "div", "", "row");
     for (const delta of [-1, 1]) {
       if (delta === 1) add(row, "span", d.quantity + " × ₹" + d.price);
@@ -77,7 +71,16 @@ async function refresh() {
       c.budget +
       " · Checked against saved dietary restrictions"
     : "";
-  $("review").disabled = !count;
+  $("review").disabled = !count || c.blocked;
+  $("mobileCart").textContent = "View cart · " + count + " · ₹" + c.total;
+  $("avoid").textContent = c.blocked
+    ? "Ordering paused • Review preferences"
+    : c.exclusions.length
+      ? "Avoiding " + c.exclusions.join(", ")
+      : "No exclusions selected";
+  if (c.blocked)
+    $("status").textContent =
+      "Unverified restriction. Review preferences before ordering.";
 }
 async function events(r, handle) {
   let buffer = "";
@@ -96,6 +99,24 @@ async function watch(order) {
     await api("orders/" + order.order_id + "/events", null, "GET", true),
     (s) => {
       el.textContent = "● " + s.replaceAll("_", " ") + " · ₹" + order.total;
+      const progress = add(el, "div", "", "progress");
+      const stages = [
+        "PLACED",
+        "ACCEPTED",
+        "PREPARING",
+        "OUT_FOR_DELIVERY",
+        "DELIVERED",
+      ];
+      if (s !== "CANCELLED")
+        stages.forEach((stage, i) => {
+          const dot = add(
+            progress,
+            "i",
+            "",
+            i <= stages.indexOf(s) ? "done" : "",
+          );
+          dot.title = stage;
+        });
       end();
     },
   );
@@ -103,12 +124,17 @@ async function watch(order) {
 async function send(text) {
   if (busy || !text.trim()) return;
   busy = true;
+  closeDrawer();
+  document.querySelector("article").classList.add("started");
+  document.querySelectorAll("#messages button").forEach((b) => b.remove());
+  $("prompts").textContent = "Show suggestions";
+  document.querySelector(".choices").style.display = "";
   $("send").disabled = true;
   $("q").value = "";
   add($("messages"), "div", text, "bubble mine");
   const trace = add($("messages"), "details", ""),
     title = add(trace, "summary", "Checking your preferences…"),
-    reply = add($("messages"), "div", "", "bubble");
+    reply = add($("messages"), "div", "", "bubble pending");
   let calls = 0;
   end();
   try {
@@ -125,6 +151,13 @@ async function send(text) {
         if (e.result) {
           if (!calls) trace.remove();
           const r = e.result;
+          if ($("speak").checked && window.speechSynthesis) {
+            speechSynthesis.cancel();
+            speechSynthesis.speak(new SpeechSynthesisUtterance(r.message));
+          }
+          reply.classList.remove("pending");
+          if (r.preview) r.preview.items.forEach((d) => dishCard(reply, d));
+          if (r.dish) dishCard(reply, r.dish);
           if (r.evidence) add(reply, "p", r.evidence, "evidence");
           if (r.actions) {
             const controls = add(reply, "div", "");
@@ -162,6 +195,7 @@ async function send(text) {
     );
     await refresh();
   } catch (e) {
+    key = null;
     reply.textContent = e.message;
   } finally {
     busy = false;
@@ -242,8 +276,98 @@ $("erase").onclick = async () => {
   }
 };
 start().catch((e) => {
+  if (innerWidth <= 830) $("mobileCart").click();
   $("notice").textContent = e.message;
   add($("notice"), "button", "Reset session").onclick = () => {
     api("guest", {}).then(() => location.reload());
   };
 });
+
+function dishCard(parent, d) {
+  const el = add(parent, "div", "", "food");
+  const art = $("hero").querySelector("svg").cloneNode(true);
+  art.setAttribute("aria-hidden", "true");
+  el.append(art);
+  const info = add(el, "div", "");
+  add(info, "b", d.name + " · ₹" + d.price);
+  if (d.restaurant_name) add(info, "small", d.restaurant_name);
+  add(
+    info,
+    "small",
+    "★ " +
+      d.rating +
+      " · " +
+      d.veg_type +
+      " · Spice " +
+      d.spice_level +
+      "/5 · " +
+      d.eta_minutes +
+      " min",
+  );
+  add(
+    info,
+    "small",
+    d.allergens.length
+      ? "Contains " + d.allergens.join(", ")
+      : "No allergens listed",
+    "labels",
+  );
+}
+function closeDrawer() {
+  if (!$("side").classList.contains("drawer")) return;
+  $("side").classList.remove("drawer");
+  $("mobileCart").setAttribute("aria-expanded", "false");
+  document.querySelector("article").inert = false;
+  document.querySelector("header").inert = false;
+  $("mobileCart").focus();
+}
+$("mobileCart").onclick = () => {
+  $("side").classList.add("drawer");
+  $("mobileCart").setAttribute("aria-expanded", "true");
+  document.querySelector("article").inert = true;
+  document.querySelector("header").inert = true;
+  $("closeCart").focus();
+};
+$("closeCart").onclick = closeDrawer;
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !document.querySelector("dialog[open]"))
+    closeDrawer();
+});
+window.addEventListener("resize", () => {
+  if (innerWidth > 830) closeDrawer();
+});
+$("prompts").onclick = () => {
+  const menu = document.querySelector(".choices");
+  const open = menu.style.display === "grid";
+  menu.style.display = open ? "" : "grid";
+  $("prompts").textContent = open ? "Show suggestions" : "Hide suggestions";
+  $("scroll").scrollTop = open ? $("scroll").scrollHeight : 0;
+};
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+$("speech").hidden = !Recognition && !window.speechSynthesis;
+if (Recognition) {
+  $("mic").hidden = false;
+  $("mic").onclick = () => {
+    if (
+      !confirm(
+        "Your browser may process audio online. Dictate a request and review it before sending?",
+      )
+    )
+      return;
+    const recognizer = new Recognition();
+    recognizer.lang = "en-IN";
+    recognizer.onresult = (e) => {
+      $("q").value = e.results[0][0].transcript.slice(0, 500);
+      $("q").focus();
+    };
+    recognizer.onerror = () => {
+      $("mic").textContent = "Voice unavailable · retry";
+    };
+    recognizer.onend = () => {
+      if ($("mic").textContent === "Listening…")
+        $("mic").textContent = "Dictate order";
+    };
+    $("mic").textContent = "Listening…";
+    recognizer.start();
+  };
+}
