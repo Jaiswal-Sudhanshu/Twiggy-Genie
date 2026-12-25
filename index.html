@@ -5,863 +5,271 @@
     content="width=device-width,initial-scale=1"
   />
   <title>Twiggy Genie · Food delivery</title>
-  <style>
-    * {
-      box-sizing: border-box;
-    }
-    body {
-      margin: 0;
-      background: #faf9f6;
-      color: #242823;
-      font:
-        15px/1.48 system-ui,
-        sans-serif;
-    }
-    button,
-    input,
-    select {
-      font: inherit;
-      color: inherit;
-      border: 1px solid #deded5;
-      background: white;
-      border-radius: 12px;
-      padding: 11px 15px;
-    }
-    button {
-      cursor: pointer;
-      font-weight: 600;
-      font-size: 14px;
-      transition: 0.15s;
-    }
-    button:hover {
-      border-color: #ed5428;
-      background: #fff6ee;
-    }
-    button:disabled {
-      opacity: 0.5;
-      cursor: wait;
-    }
-    header,
-    .row,
-    .brand,
-    nav,
-    #composer {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    header,
-    .row {
-      justify-content: space-between;
-    }
-    header {
-      background: white;
-      padding: 17px max(4%, (100% - 1190px)/2);
-      border-bottom: 1px solid #e7e6df;
-    }
-    .brand {
-      font-size: 24px;
-      font-weight: 850;
-      letter-spacing: -1.4px;
-      gap: 5px;
-    }
-    .brand em {
-      color: #de471c;
-      font-style: normal;
-    }
-    .logo {
-      background: #f25425;
-      color: white;
-      padding: 1px 8px;
-      border-radius: 12px 12px 12px 2px;
-      margin-right: 6px;
-    }
-    main {
-      max-width: 1240px;
-      margin: auto;
-      padding: 30px 24px;
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 335px;
-      gap: 26px;
-    }
-    article,
-    aside {
-      background: white;
-      border: 1px solid #e7e5de;
-      border-radius: 24px;
-      padding: 24px;
-      min-width: 0;
-    }
-    article {
-      display: flex;
-      flex-direction: column;
-      height: clamp(610px, calc(100dvh - 140px), 940px);
-    }
-    aside {
-      align-self: start;
-    }
-    h1,
-    h2,
-    h3,
-    p {
-      margin: 0;
-    }
-    h1 {
-      font-size: clamp(30px, 3.6vw, 48px);
-      letter-spacing: -0.06em;
-      line-height: 1.07;
-      margin: 12px 0;
-    }
-    h2 {
-      font-size: 21px;
-      letter-spacing: -0.7px;
-    }
-    small,
-    .muted,
-    summary {
-      color: #656960;
-      font-size: 13px;
-    }
-    summary {
-      cursor: pointer;
-    }
-    #hero {
-      background: #fff0de;
-      border-radius: 18px;
-      padding: 32px 28px;
-      position: relative;
-      overflow: hidden;
-      isolation: isolate;
-    }
-    #hero p {
-      max-width: 62%;
-      color: #745339;
-    }
-    #hero svg {
-      position: absolute;
-      width: 34%;
-      top: 4%;
-      right: -1%;
-      height: 95%;
-      z-index: -1;
-    }
-    .tag {
-      color: #a33916;
-      font-size: 11px;
-      font-weight: 800;
-      letter-spacing: 1.5px;
-    }
-    .pill {
-      border-radius: 30px;
-      font-size: 12px;
-      background: #eef7ee;
-      color: #2a683f;
-      padding: 6px 10px;
-      font-weight: 650;
-    }
-    #scroll {
-      overflow: auto;
-      flex: 1;
-      scrollbar-width: thin;
-      padding-right: 3px;
-    }
-    .choices {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin: 18px 0;
-    }
-    .choices button {
-      text-align: left;
-      padding: 16px;
-    }
-    .choices b {
-      color: #de471c;
-      float: right;
-    }
-    #composer {
-      border: 1px solid #deddd4;
-      border-radius: 18px;
-      padding: 8px;
-      box-shadow: 0 4px 15px #37280c09;
-      margin-top: 14px;
-    }
-    #composer:focus-within {
-      border-color: #ed5428;
-    }
-    #q {
-      border: 0;
-      outline: none;
-      flex: 1;
-      min-width: 0;
-      font-size: 16px;
-    }
-    .primary,
-    .primary:hover {
-      background: #d9451c;
-      color: white;
-      border-color: #d9451c;
-    }
-    .primary:hover {
-      background: #be3713;
-    }
-    #send {
-      font-size: 23px;
-      line-height: 1;
-      padding: 11px 16px;
-    }
-    footer {
-      text-align: center;
-      margin-top: 10px;
-      color: #73756e;
-      font-size: 12px;
-    }
-    #items {
-      margin: 20px 0;
-      border-block: 1px dashed #deded5;
-      padding: 18px 0;
-    }
-    #items:empty:before {
-      content: "Your cart is empty. Ask Genie for a dish to get started.";
-      display: block;
-      padding: 26px 12px;
-      text-align: center;
-      color: #72756a;
-    }
-    #items button {
-      padding: 4px 10px;
-    }
-    #items p {
-      margin: 9px 0;
-    }
-    #review {
-      width: 100%;
-      margin-top: 20px;
-    }
-    .profile {
-      padding: 16px;
-      border-radius: 16px;
-      background: #f4f5ee;
-      margin-top: 24px;
-    }
-    .profile p {
-      margin-top: 6px;
-      overflow-wrap: anywhere;
-    }
-    .bubble {
-      padding: 14px 18px;
-      border-radius: 17px;
-      max-width: 89%;
-      margin: 12px 0;
-      background: #f3f4ee;
-      width: fit-content;
-      overflow-wrap: anywhere;
-    }
-    .mine {
-      margin-left: auto;
-      color: white;
-      background: #213d36;
-    }
-    .bubble button {
-      margin: 10px 6px 0 0;
-    }
-    details {
-      margin: 10px 0;
-    }
-    code {
-      display: block;
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
-      color: #38755e;
-      font-size: 12px;
-    }
-    dialog {
-      border: 0;
-      border-radius: 22px;
-      width: min(440px, 94%);
-      color: inherit;
-      padding: 24px;
-    }
-    dialog::backdrop {
-      background: #17262166;
-    }
-    label {
-      display: block;
-      margin: 10px 0;
-      font-size: 13px;
-    }
-    label > * {
-      width: 100%;
-      margin-top: 4px;
-    }
-    dialog .row {
-      flex-wrap: wrap;
-    }
-    #status {
-      color: #136646;
-    }
-    #profileBtn {
-      max-width: 180px;
-    }
-    #notice {
-      color: #ab3218;
-    }
-    .plain {
-      border: none;
-      background: transparent;
-    }
-    @media (max-width: 830px) {
-      main {
-        grid-template-columns: 1fr;
-        padding: 12px;
-        gap: 12px;
-      }
-      article,
-      aside {
-        padding: 14px;
-        border-radius: 18px;
-      }
-      article {
-        height: 75dvh;
-        min-height: 510px;
-      }
-      header {
-        padding: 12px;
-      }
-      header button {
-        font-size: 12px;
-        padding: 8px;
-      }
-      .brand {
-        font-size: 19px;
-      }
-      .logo {
-        display: none;
-      }
-      nav {
-        gap: 4px;
-      }
-      #hero {
-        padding: 22px 16px;
-      }
-      #hero p {
-        font-size: 13px;
-      }
-      .choices button {
-        font-size: 12px;
-        padding: 11px;
-      }
-      .choices b {
-        display: none;
-      }
-      #q {
-        font-size: 14px;
-        padding: 8px;
-      }
-      footer {
-        font-size: 11px;
-      }
-    }
-    .privacy {
-      margin-top: 18px;
-      font-size: 13px;
-      color: #525b54;
-    }
-    .privacy p {
-      margin: 12px 0;
-    }
-    .privacy button {
-      color: #9e3519;
-    }
-    #status {
-      margin-top: 12px;
-      font-size: 13px;
-    }
-    button:focus-visible,
-    summary:focus-visible {
-      outline: 3px solid #176553;
-      outline-offset: 3px;
-    }
-    .evidence {
-      margin: 8px 0 0;
-      font-size: 13px;
-      color: #356149;
-      line-height: 1.6;
-    }
-
-    .started #hero,
-    .started .choices {
-      display: none;
-    }
-    .started #threadbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 12px;
-      border-bottom: 1px solid #eee;
-      padding-bottom: 12px;
-    }
-    #threadbar,
-    #mobileCart,
-    #closeCart {
-      display: none;
-    }
-    .food {
-      display: flex;
-      gap: 12px;
-      align-items: center;
-      background: white;
-      border: 1px solid #e6e6dc;
-      border-radius: 14px;
-      padding: 12px;
-      margin: 10px 0;
-    }
-    .food svg {
-      width: 56px;
-      flex: none;
-      height: 56px;
-      position: static;
-    }
-    .food small {
-      display: block;
-      line-height: 1.55;
-    }
-    .food .labels {
-      color: #884221;
-      font-weight: 600;
-    }
-    .food b {
-      font-size: 15px;
-    }
-    #items .food {
-      border: 0;
-      padding: 0;
-    }
-    #items .food svg {
-      width: 40px;
-      height: 40px;
-    }
-    #items .row {
-      margin: 10px 0;
-    }
-    .bubble {
-      max-width: min(94%, 580px);
-    }
-    .bubble:not(.mine) {
-      background: #f4f6ef;
-    }
-    .bubble button {
-      min-height: 42px;
-    }
-    .progress {
-      display: flex;
-      gap: 4px;
-      margin: 10px 0;
-    }
-    .progress i {
-      flex: 1;
-      background: #d6dcd3;
-      border-radius: 8px;
-      height: 6px;
-    }
-    .progress i.done {
-      background: #278158;
-    }
-    .pending:empty::before {
-      content: "Checking the menu…";
-      color: #536052;
-    }
-    #speech {
-      font-size: 12px;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      gap: 14px;
-    }
-    #speech button {
-      padding: 5px;
-      font-size: 12px;
-      color: #3b5e4b;
-    }
-    #speech label {
-      margin: 0;
-    }
-    #speech input {
-      width: auto;
-      vertical-align: middle;
-    }
-    #mic[hidden],
-    #speech[hidden] {
-      display: none;
-    }
-    .primary,
-    .primary:hover {
-      background: #bd3c17;
-      border-color: #bd3c17;
-    }
-    .primary:hover {
-      background: #9c300e;
-    }
-    #hero {
-      background: #fff0de;
-    }
-    #items button {
-      min-width: 40px;
-      min-height: 40px;
-    }
-    #notice {
-      overflow-wrap: anywhere;
-    }
-    @media (max-width: 830px) {
-      #mobileCart {
-        display: block;
-        color: #fff;
-        background: #163d33;
-        border: 0;
-        margin-top: 9px;
-      }
-      aside:not(.drawer) {
-        display: none;
-      }
-      article.started {
-        height: calc(100dvh - 94px);
-        min-height: 460px;
-      }
-      .started #threadbar {
-        margin-bottom: 4px;
-        padding-bottom: 5px;
-      }
-      #q {
-        font-size: 16px;
-      }
-      .food {
-        gap: 8px;
-        padding: 9px;
-      }
-      .food svg {
-        width: 38px;
-        height: 38px;
-      }
-      .bubble {
-        padding: 12px;
-      }
-      #composer {
-        margin-top: 6px;
-      }
-      aside.drawer {
-        position: fixed;
-        z-index: 5;
-        inset: auto 0 0;
-        max-height: 85dvh;
-        overflow-y: auto;
-        border-radius: 24px 24px 0 0;
-        box-shadow: 0 -20px 300px 100vh #112a2455;
-      }
-      aside.drawer #closeCart {
-        display: block;
-      }
-      #speech {
-        margin-top: 3px;
-      }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      * {
-        transition: none !important;
-      }
-    }
-    :focus-visible {
-      outline: 3px solid #087764;
-      outline-offset: 2px;
-    }
-    #setup {
-      background: #edf6ef;
-      color: #175440;
-      border: 0;
-      margin-top: 12px;
-      width: 100%;
-      text-align: left;
-      padding: 10px 14px;
-      font-size: 13px;
-    }
-    .started #setup,
-    [hidden] {
-      display: none !important;
-    }
-    .choices {
-      margin: 12px 0;
-    }
-    #voiceStatus {
-      text-align: center;
-      font-size: 12px;
-      color: #8c3215;
-    }
-    .option {
-      background: white;
-      border: 1px solid #e5e6de;
-      border-radius: 16px;
-      margin: 10px 0;
-      padding: 10px;
-    }
-    .option .food {
-      margin: 0;
-      padding: 4px;
-      border: 0;
-    }
-    .option button {
-      margin-top: 6px;
-      width: 100%;
-      padding: 8px;
-      color: #1b513f;
-      background: #eef7ee;
-      border: 0;
-    }
-    .option.pick {
-      border: 2px solid #267259;
-    }
-    .pick::before {
-      content: "On-device pick";
-      font-size: 12px;
-      color: #175440;
-      font-weight: 700;
-    }
-    .compare {
-      margin-top: 8px;
-    }
-    @media (max-width: 500px) {
-      .choices button {
-        padding: 10px;
-        font-size: 13px;
-      }
-      #setup {
-        font-size: 12px;
-      }
-      #hero p {
-        max-width: 68%;
-      }
-    }
-  </style>
-  <header>
-    <div class="brand"><span class="logo">✦</span>Twiggy <em>Genie</em></div>
-    <nav>
-      <button id="profileBtn">Preferences</button
-      ><button id="login">Sign in</button>
-    </nav>
-  </header>
-  <main>
-    <article>
-      <div id="threadbar">
-        <b>✦ Genie</b><button id="prompts">Show suggestions</button>
-      </div>
-      <div id="scroll">
-        <div id="hero">
-          <span class="tag">YOUR FOOD ASSISTANT</span>
-          <h1>What are you<br />craving?</h1>
-          <p>
-            Try English or Hinglish. I’ll check your preferences and ask before
-            placing an order.
-          </p>
-          <svg viewBox="0 0 240 230" aria-hidden="true">
-            <circle cx="130" cy="121" r="104" fill="#ffdbac" />
-            <g transform="rotate(-9 123 120)">
-              <ellipse
-                cx="120"
-                cy="191"
-                rx="91"
-                ry="11"
-                fill="#dd7836"
-                opacity=".3"
-              />
-              <path d="M20 110Q35 197 120 197T220 110" fill="#ec542a" />
-              <ellipse cx="120" cy="110" rx="100" ry="51" fill="#fffdf2" />
-              <ellipse cx="120" cy="111" rx="89" ry="41" fill="#863520" />
-              <g
-                fill="none"
-                stroke="#ffc340"
-                stroke-width="8"
-                stroke-linecap="round"
-              >
-                <path
-                  d="M48 108q18-41 63-3t73 0M55 125q8-40 56-3t69-2M87 128q5-25 53 0t53-21M85 92Q98 64 140 94T178 90"
-                />
-              </g>
-              <g fill="#358452">
-                <path
-                  d="M78 121Q23 118 39 78Q76 75 78 121M77 118Q54 73 87 63Q109 91 77 118M147 118Q165 76 201 100Q182 138 147 118"
-                />
-              </g>
-              <circle cx="137" cy="87" r="30" fill="#fff8da" />
-              <circle cx="137" cy="87" r="17" fill="#ffa314" />
-              <path
-                d="M83 148L211 22M111 148L227 29"
-                stroke="#482c25"
-                stroke-width="6"
-                stroke-linecap="round"
-              />
-              <path
-                d="M50 162Q110 195 190 165"
-                fill="none"
-                stroke="#ffa771"
-                stroke-width="5"
-              />
-            </g>
-            <path
-              fill="#e64a24"
-              d="M47 17l5 16 16 5-16 5-5 16-5-16-16-5 16-5z"
+  <link rel="stylesheet" href="/theme.css" />
+  <body>
+    <header>
+      <div class="brand"><span class="logo">✦</span>Twiggy <em>Genie</em></div>
+      <nav>
+        <button id="theme" aria-label="Switch to light theme">☀</button>
+        <button id="profileBtn">Preferences</button
+        ><button id="login">Sign in</button>
+      </nav>
+    </header>
+    <main>
+      <article>
+        <div id="threadbar">
+          <b>✦ Genie</b><button id="prompts">Show suggestions</button>
+        </div>
+        <div id="scroll">
+          <div id="hero">
+            <img
+              src="/biryani.webp"
+              alt=""
+              fetchpriority="high"
+              width="960"
+              height="960"
             />
-          </svg>
+            <div class="copy">
+              <span class="tag">✦ &nbsp; AI food assistant</span>
+              <h1>What are you<br /><em>craving?</em></h1>
+              <p>
+                Tell me in English or Hinglish. I’ll check your preferences and
+                ask before ordering.
+              </p>
+            </div>
+          </div>
+          <section id="discover" aria-label="Personalized dishes">
+            <div class="pickHead">
+              <strong>Genie’s picks</strong>
+              <div id="filters">
+                <button id="vegOnly" aria-pressed="false">Veg only</button>
+                <select id="cap" aria-label="Filter by cart budget">
+                  <option value="100000">Budget</option>
+                  <option value="200">₹200 max</option>
+                  <option value="300">₹300 max</option>
+                  <option value="500">₹500 max</option>
+                </select>
+                <button id="fast" aria-pressed="false">Fastest</button>
+              </div>
+            </div>
+            <div id="picks" aria-live="polite"></div>
+          </section>
+          <div class="shelf row">
+            <b>Try asking Genie</b>
+            <button id="setup" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M3 7h5M12 7h9M3 17h9M16 17h5M8 4v6h4V4zM12 14v6h4v-6z"
+                /></svg
+              >Diet &amp; allergies
+            </button>
+          </div>
+          <div class="choices">
+            <button>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M12 22C3 22 2 12 8 7c-1 4 1 5 2 5 4-3 3-7 1-10 11 6 13 20 1 20Z M12 22q-5-2 1-8 5 7-1 8"
+                /></svg
+              ><span>Spicy veg under ₹300</span
+              ><b
+                ><svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M5 19 18 6M6 6h12v12" /></svg
+              ></b></button
+            ><button>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 20V8h7v12zM14 20V4h7v16z" /></svg
+              ><span>Compare lunch under ₹350</span
+              ><b
+                ><svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M5 19 18 6M6 6h12v12" /></svg
+              ></b></button
+            ><button>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M2 4h20v13H9l-6 4V4M7 10h.1M12 10h.1M17 10h.1" /></svg
+              ><span>₹250 ke andar kuch teekha</span
+              ><b
+                ><svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M5 19 18 6M6 6h12v12" /></svg
+              ></b></button
+            ><button>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 5a8 8 0 1 0 .01 0M12 9v4l3 1M10 2h4" /></svg
+              ><span>Show fastest veg meals</span
+              ><b
+                ><svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M5 19 18 6M6 6h12v12" /></svg
+              ></b>
+            </button>
+          </div>
+          <div id="messages" aria-live="polite"></div>
         </div>
-        <button id="setup" type="button">
-          Set diet, allergies and budget →
+        <form id="composer">
+          <input
+            id="q"
+            required
+            maxlength="500"
+            aria-label="Message Genie"
+            placeholder="Ask Genie for a meal…"
+            autocomplete="off"
+          /><button id="send" class="primary" aria-label="Send">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 20V4M5 11l7-7 7 7" />
+            </svg>
+          </button>
+        </form>
+        <button id="mobileCart" aria-controls="side" aria-expanded="false">
+          Your cart
         </button>
-        <div class="choices">
-          <button>Spicy veg under ₹300 <b>→</b></button
-          ><button>Compare lunch under ₹350 <b>→</b></button
-          ><button>₹250 ke andar kuch teekha <b>→</b></button
-          ><button>Show fastest veg meals <b>→</b></button>
+        <div id="speech" hidden>
+          <button class="plain" id="mic" type="button" hidden>
+            Dictate order</button
+          ><label><input type="checkbox" id="speak" />Read replies aloud</label>
         </div>
-        <div id="messages" aria-live="polite"></div>
-      </div>
-      <form id="composer">
-        <input
-          id="q"
-          required
-          maxlength="500"
-          aria-label="Message Genie"
-          placeholder="Try “dosa under ₹250”"
-          autocomplete="off"
-        /><button id="send" class="primary" aria-label="Send">↑</button>
-      </form>
-      <button id="mobileCart" aria-controls="side" aria-expanded="false">
-        Your cart
-      </button>
-      <div id="speech" hidden>
-        <button class="plain" id="mic" type="button" hidden>
-          Dictate order</button
-        ><label><input type="checkbox" id="speak" />Read replies aloud</label>
-      </div>
-      <span role="status" id="voiceStatus"></span>
-      <footer>Simulated delivery · No payments or real orders</footer>
-    </article>
-    <aside id="side">
-      <button id="closeCart">Back to chat</button>
-      <div class="row">
-        <h2>Your cart</h2>
-        <span class="pill" id="count">0 items</span>
-      </div>
-      <div id="items"></div>
-      <div class="row"><b>Total</b><b id="total">₹0</b></div>
-      <small id="eta"></small
-      ><button class="primary" id="review" disabled>Review order</button>
-      <div class="profile">
+        <span role="status" id="voiceStatus"></span>
+        <footer>Demo only · AI images · No real orders or payments</footer>
+      </article>
+      <aside id="side">
+        <button id="closeCart">Back to chat</button>
         <div class="row">
-          <b>Delivery preferences</b
-          ><button id="edit" class="plain">Edit</button>
+          <h2>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 8h14l2 13H3L5 8ZM9 10V6a3 3 0 1 1 6 0v4" /></svg
+            >Your cart
+          </h2>
+          <span class="pill" id="count">0 items</span>
         </div>
-        <p id="prefs"></p>
-        <p class="muted" id="avoid"></p>
-      </div>
-      <p id="status" role="status"></p>
-      <details class="privacy">
-        <summary>Privacy &amp; demo data</summary>
-        <p>
-          Use fictional details only. Allergen information is simulated.
-          Optional dictation may send audio to your browser’s speech service.
-          This Singapore demo uses Neon PostgreSQL and a 24-hour login cookie.
-          It stores your profile, cart and simulated orders for ordering and
-          tracking. Sign-up also stores email and a salted password hash. No
-          payment details are needed.
-        </p>
-        <p>
-          Expired guest records are removed on subsequent session creation.
-          Registered records persist until deletion. Use fictional details.
-          Hosting logs are separate. Food labels are simulated.
-        </p>
-        <button id="erase">Delete my demo data</button>
-      </details>
-      <p id="notice" role="alert"></p>
-    </aside>
-  </main>
-  <dialog id="settings">
-    <div class="row">
-      <h2>Preferences</h2>
-      <button class="close" type="button">Close</button>
-    </div>
-    <form id="profile">
-      <p class="muted">
-        Saving resets your cart and chat restrictions. Include all allergies in
-        this profile.
-      </p>
-      <label
-        >City<select name="city">
-          <option>Bengaluru</option>
-          <option>Delhi</option>
-          <option>Chennai</option>
-          <option>Mumbai</option>
-          <option>Hyderabad</option>
-          <option>Pune</option>
-        </select></label
-      ><label>Address<input name="address" required maxlength="200" /></label>
+        <div id="empty">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M2 18h20M4 15a8 8 0 0 1 16 0H4ZM12 7V4M10 4h4M20 2v4M18 4h4"
+            /></svg
+          ><b>Your cart is empty</b
+          ><small>Ask Genie to find your next meal.</small>
+        </div>
+        <div id="items"></div>
+        <div class="row"><b>Total</b><b id="total">₹0</b></div>
+        <small id="eta"></small
+        ><button class="primary" id="review" disabled>Review order</button>
+        <div class="profile">
+          <div class="row">
+            <b>Delivery preferences</b
+            ><button id="edit" class="plain">Edit</button>
+          </div>
+          <p id="prefs"></p>
+          <p class="muted" id="avoid"></p>
+        </div>
+        <p id="status" role="status"></p>
+        <button type="button" id="resetBounds" hidden>
+          Reset price and time limits
+        </button>
+        <details class="privacy">
+          <summary>Privacy &amp; demo data</summary>
+          <p>
+            Use fictional details only. Allergen information is simulated.
+            Optional dictation may send audio to your browser’s speech service.
+            This Singapore demo uses Neon PostgreSQL and a 24-hour login cookie.
+            It stores your profile, cart and simulated orders for ordering and
+            tracking. Sign-up also stores email and a salted password hash. No
+            payment details are needed.
+          </p>
+          <p>
+            Expired guest records are removed on subsequent session creation.
+            Registered records persist until deletion. Use fictional details.
+            Hosting logs are separate. Food labels are simulated.
+          </p>
+          <button id="erase">Delete my demo data</button>
+        </details>
+        <p id="notice" role="alert"></p>
+      </aside>
+    </main>
+    <dialog id="settings">
       <div class="row">
+        <h2>Preferences</h2>
+        <button class="close" type="button">Close</button>
+      </div>
+      <form id="profile">
+        <p class="muted">
+          Saving resets your cart and chat restrictions. Include all allergies
+          in this profile.
+        </p>
         <label
-          >Latitude (optional)<input
-            name="lat"
-            type="number"
-            step="any"
-            min="-90"
-            max="90" /></label
+          >City<select name="city">
+            <option>Bengaluru</option>
+            <option>Delhi</option>
+            <option>Chennai</option>
+            <option>Mumbai</option>
+            <option>Hyderabad</option>
+            <option>Pune</option>
+          </select></label
+        ><label>Address<input name="address" required maxlength="200" /></label>
+        <div class="row">
+          <label
+            >Latitude (optional)<input
+              name="lat"
+              type="number"
+              step="any"
+              min="-90"
+              max="90" /></label
+          ><label
+            >Longitude (optional)<input
+              name="lng"
+              type="number"
+              step="any"
+              min="-180"
+              max="180"
+          /></label>
+        </div>
+        <small
+          >ETA uses the city centre unless both coordinates are provided.</small
         ><label
-          >Longitude (optional)<input
-            name="lng"
+          >Diet<select name="diet">
+            <option>veg</option>
+            <option>jain</option>
+            <option>eggetarian</option>
+            <option>nonveg</option>
+          </select></label
+        ><label
+          >Budget in ₹<input
             type="number"
-            step="any"
-            min="-180"
-            max="180"
+            name="budget"
+            min="1"
+            max="100000"
+            required /></label
+        ><label
+          >Allergens, separated by commas<input
+            name="allergens"
+            placeholder="peanut, dairy"
         /></label>
-      </div>
-      <small
-        >ETA uses the city centre unless both coordinates are provided.</small
-      ><label
-        >Diet<select name="diet">
-          <option>veg</option>
-          <option>jain</option>
-          <option>eggetarian</option>
-          <option>nonveg</option>
-        </select></label
-      ><label
-        >Budget in ₹<input
-          type="number"
-          name="budget"
-          min="1"
-          max="100000"
-          required /></label
-      ><label
-        >Allergens, separated by commas<input
-          name="allergens"
-          placeholder="peanut, dairy"
-      /></label>
-      <p class="muted">peanut, tree_nut, dairy, soy, egg, shellfish, gluten</p>
-      <br /><button class="primary">Save and reset cart restrictions</button>
-    </form>
-  </dialog>
-  <dialog id="auth">
-    <div class="row">
-      <h2>Your account</h2>
-      <button class="close" type="button">Close</button>
-    </div>
-    <form id="credentials">
-      <label>Email<input type="email" required name="email" /></label
-      ><label
-        >Password<input type="password" name="password" required minlength="8"
-      /></label>
-      <p class="muted">
-        Signing in switches from this temporary cart to your account.
-      </p>
-      <br />
+        <p class="muted">
+          peanut, tree_nut, dairy, soy, egg, shellfish, gluten
+        </p>
+        <br /><button class="primary">Save and reset cart restrictions</button>
+      </form>
+    </dialog>
+    <dialog id="auth">
       <div class="row">
-        <button value="login" class="primary">Sign in</button
-        ><button value="signup">Create account</button>
+        <h2>Your account</h2>
+        <button class="close" type="button">Close</button>
       </div>
-    </form>
-  </dialog>
-  <script src="/client.js"></script>
+      <form id="credentials">
+        <label>Email<input type="email" required name="email" /></label
+        ><label
+          >Password<input
+            type="password"
+            name="password"
+            required
+            minlength="8"
+        /></label>
+        <p class="muted">
+          Signing in switches from this temporary cart to your account.
+        </p>
+        <br />
+        <div class="row">
+          <button value="login" class="primary">Sign in</button
+          ><button value="signup">Create account</button>
+        </div>
+      </form>
+    </dialog>
+    <script src="/client.js"></script>
+  </body>
 </html>

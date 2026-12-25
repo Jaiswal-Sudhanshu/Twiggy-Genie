@@ -114,6 +114,12 @@ Choose **Compare lunch under ₹350**. The cart stays empty until you choose an 
 
 If a supported browser already has its local language model ready, **Compare with on-device AI** can highlight one eligible option. This optional step has no access to checkout and does not require a cloud API key. The interface remains usable without it. The browser suite uses simulated responses for this feature. The official sample evaluation measures server behavior without this optional model.
 
+## Genie’s picks
+
+The home screen uses authenticated `GET /api/picks` to rank up to three distinct dishes from the same MCP search and cart tools. The ranker considers rating, ETA, price, time in India and similarity to the last three delivered orders among the ten most recent orders. Veg only, budget and fastest refine the suggested dishes. Choosing a card adds it through chat, applying the selected budget to the cart. Checkout still requires confirmation.
+
+The theme preference is stored in the browser. The app respects reduced motion settings. Hero and dish artwork are AI-generated illustrations shared across portion sizes. Always use the simulated catalogue labels for dietary decisions.
+
 ## AI usage log
 
 OpenAI Codex generated implementation, tests, UI and documentation from the challenge brief. The organizer supplied the catalogue and evaluation prompts. Runtime ranking uses catalogue statistics and no hosted LLM. Codex also reviewed the implementation, added conversational safeguards and tests, and checked the deployed demo. Review the code and reproduce the tests before presenting it.

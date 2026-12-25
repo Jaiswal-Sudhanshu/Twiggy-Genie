@@ -39,6 +39,29 @@ class Rules(unittest.TestCase):
     def tool(self, name, **args):
         return self.c.post("/api/tools/" + name, json=args)
 
+    def test_picks_are_filtered_and_read_only(self):
+        self.fresh(diet="nonveg", allergens=["peanut"], budget=350)
+        choices = self.c.get("/api/picks?veg=true&fast=true&cap=200").json()
+        self.assertTrue(choices)
+        times = [d["eta_minutes"] for d in choices]
+        self.assertEqual(times, sorted(times))
+        for d in choices:
+            self.assertEqual(d["veg_type"], "veg")
+            self.assertNotIn("peanut", d["allergens"])
+            self.assertLessEqual(d["price"], 200)
+        self.assertFalse(self.tool("view_cart").json()["items"])
+        self.assertEqual(self.c.get("/api/picks?cap=1").json(), [])
+
+    def test_pick_requires_confirmation_and_respects_remaining_budget(self):
+        choice = self.c.get("/api/picks").json()[0]
+        result, calls = chat(self.c, "Show meals", choice=choice["id"])
+        self.assertIn("preview_order", calls)
+        self.assertEqual(result["preview"]["items"][0]["id"], choice["id"])
+        self.assertFalse(self.c.get("/api/orders").json())
+        for other in self.c.get("/api/picks").json():
+            self.assertEqual(other["restaurant_id"], choice["restaurant_id"])
+            self.assertLessEqual(other["price"] + choice["price"], 500)
+
     def test_expiry(self):
         self.tool("add_to_cart", dish_id="D0001")
         key = self.tool("preview_order").json()["confirmation_id"]
@@ -390,6 +413,73 @@ class Rules(unittest.TestCase):
             self.c, "I’m in the mood for something not too spicy at most 350 rupees"
         )[0]
         self.assertLessEqual(result["preview"]["items"][0]["spice_level"], 2)
+
+    def test_limits_survive_clarification(self):
+        result, _ = chat(self.c, "paneer or dosa under ₹100 within 25 minutes")
+        self.assertEqual(result["kind"], "clarify")
+        chat(self.c, "paneer")
+        cart = self.tool("view_cart").json()
+        self.assertEqual(cart["budget"], 100)
+        self.assertEqual(cart["max_minutes"], 25)
+        self.assertLessEqual(cart["total"], 100)
+
+    def test_tightening_pauses_and_invalidates_preview(self):
+        for text in ("my budget is ₹20", "within 2 minutes", "make it two under ₹20"):
+            with self.subTest(text=text):
+                self.fresh()
+                before = chat(self.c, "order dosa")[0]["preview"]
+                chat(self.c, text)
+                cart = self.tool("view_cart").json()
+                self.assertEqual(cart["items"], before["items"])
+                self.assertTrue(cart["blocked"])
+                self.assertTrue(self.tool("preview_order").is_error)
+                self.assertNotEqual(chat(self.c, "preview")[0]["kind"], "preview")
+                chat(self.c, "reset limits")
+                self.assertTrue(
+                    self.tool(
+                        "place_order", confirmation_id=before["confirmation_id"]
+                    ).is_error
+                )
+                self.assertTrue(self.tool("preview_order").is_success)
+
+    def test_reducing_over_budget_cart(self):
+        self.fresh(budget=2000)
+        first = chat(self.c, "order dosa")[0]["preview"]["items"][0]
+        self.assertEqual(
+            chat(self.c, "make it five")[0]["preview"]["items"][0]["quantity"], 5
+        )
+        chat(self.c, "budget ₹" + str(first["price"]))
+        for qty in (4, 2, 1):
+            c = self.tool(
+                "add_to_cart", dish_id=first["id"], mode="set", quantity=qty
+            ).json()
+            self.assertEqual(c["blocked"], qty > 1)
+
+    def test_eggetarian_followup(self):
+        self.fresh(diet="nonveg")
+        meat = chat(self.c, "order chicken")[0]["preview"]["items"][0]
+        chat(self.c, "I'm eggetarian")
+        chat(self.c, "reset limits")
+        self.assertFalse(self.tool("view_cart").json()["items"])
+        self.assertTrue(self.tool("add_to_cart", dish_id=meat["id"]).is_error)
+        self.assertTrue(
+            all(
+                d["veg_type"] != "nonveg"
+                for d in self.tool(
+                    "get_menu", restaurant_id=meat["restaurant_id"]
+                ).json()["dishes"]
+            )
+        )
+
+    def test_reset_preserves_exclusions(self):
+        chat(self.c, "order paneer")
+        chat(self.c, "I can't have milk")
+        chat(self.c, "budget ₹25")
+        chat(self.c, "reset limits")
+        cart = self.tool("view_cart").json()
+        self.assertEqual(cart["budget"], 500)
+        self.assertFalse(cart["items"])
+        self.assertIn("dairy", cart["exclusions"])
 
 
 if __name__ == "__main__":

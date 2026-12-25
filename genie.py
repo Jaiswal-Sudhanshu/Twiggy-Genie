@@ -62,14 +62,23 @@ async def respond(text, confirmation, emit, choice=None):
             (co.uid.get(),),
         ).fetchone()
     qty, cap, eta, banned = slots(s)
+    reset_bounds = s in ("reset limits", "reset budget and time")
     extra = Limits(
+        budget=cap if not browse or choice else 100000,
+        minutes=eta if not browse or choice else 999,
+        eggetarian=bool(re.search(r"\beggetarian\b", s)),
         avoid=banned,
         veg=bool(re.search(r"\b(veg|vegetarian|shakahari|jain)\b", s)),
         jain=bool(re.search(r"\bjain\b", s)),
         blocked=unverified(s),
     )
-    if extra != Limits():
-        previous, removed = co.apply_restrictions(extra)
+    if extra != Limits() or reset_bounds:
+        previous, removed = co.apply_restrictions(extra, reset_bounds=reset_bounds)
+        if reset_bounds:
+            return say(
+                "updated",
+                "I reset the price and delivery limits. Your profile budget and dietary restrictions still apply.",
+            )
         if previous.blocked:
             return decline(
                 "I cannot verify that restriction. Checkout is paused. Review your preferences to reset the demo cart."
@@ -156,10 +165,44 @@ async def respond(text, confirmation, emit, choice=None):
         "preview order",
         "review cart",
     ):
+        if cart["blocked"]:
+            return say(
+                "updated",
+                cart["blocked_reason"] + " Checkout is paused.",
+                actions=["Reset limits"] if not previous.blocked else [],
+            )
         return (
             await preview()
             if lines
             else ask("Your cart is empty. What would you like?")
+        )
+    if re.fullmatch(
+        r"(?:please )?(?:budget|within|under|below|up to|max|only|₹)\s*₹?\s*\d+(?:\s*(?:min|minutes?|rupees))?(?: please)?",
+        s,
+    ):
+        if previous.blocked:
+            return decline(cart["blocked_reason"])
+        if cart["blocked"]:
+            return say(
+                "updated",
+                cart["blocked_reason"]
+                + " Checkout is paused. Remove an item or reset the price and time limits.",
+                actions=["Reset limits"],
+            )
+        return say(
+            "updated",
+            f"Your cart limit is ₹{cart['budget']}"
+            + (
+                f" and {cart['max_minutes']} minutes"
+                if cart["max_minutes"] is not None
+                else ""
+            )
+            + (
+                ". Review your cart before confirming."
+                if lines
+                else ". What would you like to order?"
+            ),
+            actions=["Review cart"] if lines else [],
         )
     explicit_budget = cap < 100000
     limits = previous.merge(
@@ -193,7 +236,7 @@ async def respond(text, confirmation, emit, choice=None):
         r"\b(usual|remove|swap|replace|double|milder|change|make it)\b", s
     ):
         return ask("Would you like a list of dishes or a change to your cart?")
-    if not browse and re.search(r"\bor\b",s):
+    if not browse and re.search(r"\bor\b", s):
         return ask("Which one would you like me to add?")
     if "usual" in s or "reorder" in s:
         if lines:
@@ -249,7 +292,10 @@ async def respond(text, confirmation, emit, choice=None):
                 qty = 0
             elif "double" in s:
                 qty = old["quantity"] * 2
-            elif not re.search(r"\d|one|two|three|four|ek|teen", s):
+            elif not re.search(
+                r"\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|ek|teen)\b",
+                s,
+            ):
                 return ask("What quantity would you like?")
             total = cart["total"] + (qty - old["quantity"]) * old["price"]
             if total > cap:
@@ -267,6 +313,10 @@ async def respond(text, confirmation, emit, choice=None):
                 mode="set",
                 constraints=limits.model_dump(mode="json"),
             )
+            if changed["blocked"]:
+                return say(
+                    "updated", changed["blocked_reason"] + " Checkout remains paused."
+                )
             return (
                 await preview()
                 if changed["items"]
@@ -289,6 +339,10 @@ async def respond(text, confirmation, emit, choice=None):
         - cart["total"]
         + (old["price"] * old["quantity"] if swap else 0)
     )
+    if remaining < 0:
+        return ask(
+            "The current cart already exceeds that budget. Which item should I remove?"
+        )
     if (
         qty > 1
         and any(
@@ -440,8 +494,12 @@ async def respond(text, confirmation, emit, choice=None):
             f"No exact match in {p.city}. An alternative is {qty} × {alt['name']} for ₹{qty * alt['price']}. I left your cart unchanged."
         )
     if not options:
-        return decline(
-            f"No eligible match in {p.city} within ₹{remaining} for this cart. Try another dish or a different delivery time."
+        return say(
+            "unavailable",
+            f"No eligible match in {p.city} within ₹{remaining} for this cart. Try another dish or a different delivery time.",
+            actions=["Reset limits"]
+            if previous.budget < 100000 or previous.minutes < 999
+            else [],
         )
     if choice:
         options = [d for d in options if d["id"] == choice and browse]

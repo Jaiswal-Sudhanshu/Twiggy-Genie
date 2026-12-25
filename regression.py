@@ -46,6 +46,14 @@ def check(c):
     print("Restriction invalidated old preview and blocked direct re-add", flush=True)
 
     new()
+    before = chat(c, "order dosa")[0]["preview"]
+    chat(c, "my budget is ₹10")
+    assert cart()["blocked"] and tool("preview_order").is_error
+    chat(c, "reset limits")
+    assert tool("place_order", confirmation_id=before["confirmation_id"]).is_error
+    assert not c.get("/api/orders").raise_for_status().json()
+    print("Budget reset requires a new approval", flush=True)
+    new()
     original = chat(c, "spicy veg under ₹300")[0]["preview"]
     for prompt in (
         "remove pizza",

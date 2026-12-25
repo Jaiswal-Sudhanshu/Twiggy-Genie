@@ -10,6 +10,7 @@ from contextlib import asynccontextmanager
 import psycopg
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from mcp.server.fastmcp.exceptions import ToolError
 from pydantic import BaseModel, Field
 
@@ -17,6 +18,7 @@ import commerce as co
 import storage
 from genie import respond
 from protection import COOKIE, browser_session, enforce
+from ranking import rank
 
 remote = co.mcp.streamable_http_app()
 
@@ -28,6 +30,7 @@ async def lifespan(app):
 
 
 app = FastAPI(lifespan=lifespan)
+app.mount("/photos", StaticFiles(directory="photos"), name="photos")
 
 
 @app.middleware("http")
@@ -76,6 +79,16 @@ async def authenticate(request: Request, next_call):
 @app.get("/")
 def home():
     return FileResponse("index.html")
+
+
+@app.get("/biryani.webp")
+def cover():
+    return FileResponse("biryani.webp", media_type="image/webp")
+
+
+@app.get("/theme.css")
+def stylesheet():
+    return FileResponse("theme.css", media_type="text/css")
 
 
 @app.get("/client.js")
@@ -234,6 +247,43 @@ async def tool(name: str, args: dict):
         return (await co.mcp.call_tool(name, args))[1]
     except (ToolError, ValueError) as e:
         raise HTTPException(400, str(e)[:300])
+
+
+@app.get("/api/picks")
+async def picks(veg: bool = False, cap: int = 100000, fast: bool = False):
+    """Read-only suggestions. Chat revalidates the chosen id before adding it."""
+    cart = await tool("view_cart", {})
+    remaining = min(cart["budget"], cap) - cart["total"]
+    if cart["blocked"] or remaining <= 0:
+        return []
+    found = await tool(
+        "search_restaurants",
+        {
+            "include_matches": True,
+            "veg": veg,
+            "max_price": remaining,
+            "max_eta": cart["max_minutes"],
+        },
+    )
+    recent = [o for o in history() if o["status"] == "DELIVERED"][:3]
+    favourites = " ".join(i["name"] for o in recent for i in o["items"])
+    candidates = [
+        dict(d, restaurant_name=r["name"])
+        for r in found["restaurants"]
+        if not cart["items"] or r["id"] == cart["items"][0]["restaurant_id"]
+        for d in r["matches"]
+    ]
+
+    def priority(d):
+        score = rank(d, favourites)
+        return (d["eta_minutes"] if fast else 0, -score)
+
+    unique = {}
+    for dish in sorted(candidates, key=priority):
+        unique.setdefault(dish["name"].split(" (")[0], dish)
+        if len(unique) == 3:
+            break
+    return list(unique.values())
 
 
 @app.get("/api/orders")

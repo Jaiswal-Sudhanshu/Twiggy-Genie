@@ -86,7 +86,7 @@ dbpath = os.getenv("DB_PATH", "twiggy.db")
 
 
 def db():
-    return storage.transaction(dbpath,uid.get(None))
+    return storage.transaction(dbpath, uid.get(None))
 
 
 storage.initialize(dbpath)
@@ -183,6 +183,9 @@ class Line(Dish):
 class Cart(BaseModel):
     exclusions: list[str] = Field(default_factory=list)
     blocked: bool = False
+    blocked_reason: str = ""
+    max_minutes: int | None = None
+    has_custom_limits: bool = False
     items: list[Line]
     total: int
     budget: int
@@ -219,6 +222,21 @@ mcp = FastMCP(
 )
 
 
+def effective_profile():
+    """Combine the account profile and conversation diet for both read tools."""
+    with db() as c:
+        p = profile(c)
+        safety = active_limits(c)
+        p.allergens = sorted(set(p.allergens) | safety.avoid)
+        if safety.jain:
+            p.diet = "jain"
+        elif safety.veg and p.diet != "jain":
+            p.diet = "veg"
+        elif safety.eggetarian and p.diet == "nonveg":
+            p.diet = "eggetarian"
+        return p
+
+
 @mcp.tool()
 def search_restaurants(
     cuisine: str = "",
@@ -231,14 +249,7 @@ def search_restaurants(
     include_matches: bool = False,
 ) -> Search:
     """Open restaurants in your delivery city. ETA and price reflect matching eligible dishes."""
-    with db() as c:
-        p = profile(c)
-        safety = active_limits(c)
-        p.allergens = sorted(set(p.allergens) | safety.avoid)
-        if safety.jain:
-            p.diet = "jain"
-        elif safety.veg and p.diet != "jain":
-            p.diet = "veg"
+    p = effective_profile()
     out = []
     for r in restaurants.values():
         if (
@@ -273,14 +284,7 @@ def search_restaurants(
 @mcp.tool()
 def get_menu(restaurant_id: str) -> Menu:
     """List diet and allergy filtered dishes, including ETA."""
-    with db() as c:
-        p = profile(c)
-        safety = active_limits(c)
-        p.allergens = sorted(set(p.allergens) | safety.avoid)
-        if safety.jain:
-            p.diet = "jain"
-        elif safety.veg and p.diet != "jain":
-            p.diet = "veg"
+    p = effective_profile()
     r = restaurants.get(restaurant_id)
     if not r or r["city"] != p.city:
         raise ValueError("Outside service area or unknown restaurant")
@@ -289,22 +293,26 @@ def get_menu(restaurant_id: str) -> Menu:
 
 def safety_only(limits):
     return Limits(
-        avoid=limits.avoid, veg=limits.veg, jain=limits.jain, blocked=limits.blocked
+        avoid=limits.avoid,
+        eggetarian=limits.eggetarian,
+        veg=limits.veg,
+        jain=limits.jain,
+        blocked=limits.blocked,
     )
 
 
-def apply_restrictions(extra):
+def apply_restrictions(extra, *, reset_bounds=False):
     """Persist safety even on empty carts, invalidate prior consent and remove conflicts atomically."""
     with db() as c:
         u = current(c)
         before = active_limits(c)
-        after = before.merge(safety_only(extra))
+        after = safety_only(before) if reset_bounds else before.merge(extra)
         p = profile(c)
         cart = json.loads(u["cart"])
         removed = []
         for key in list(cart):
             try:
-                summary({key: cart[key]}, p, after)
+                summary({key: cart[key]}, p, after, allow_over_limit=True)
             except ValueError:
                 removed.append(dishes[key]["name"])
                 del cart[key]
@@ -316,7 +324,7 @@ def apply_restrictions(extra):
         return after, removed
 
 
-def summary(cart, p, limits):
+def summary(cart, p, limits, *, allow_over_limit=False):
     lines = []
     for key, n in cart.items():
         d = dishes.get(key)
@@ -339,15 +347,26 @@ def summary(cart, p, limits):
         raise ValueError("Use one restaurant per cart")
     total = sum(d.price * d.quantity for d in lines)
     budget = min(p.budget, limits.budget)
-    if total > budget:
-        raise ValueError(f"₹{total} exceeds your ₹{budget} cart budget.")
+    eta = max((d.eta_minutes for d in lines), default=0)
+    reason = ""
+    if limits.blocked:
+        reason = "Unverified restriction. Review preferences before ordering."
+    elif total > budget:
+        reason = f"₹{total} exceeds your ₹{budget} cart budget."
+    elif eta > limits.minutes:
+        reason = f"{eta} min exceeds your {limits.minutes} min delivery limit."
+    if reason and not allow_over_limit:
+        raise ValueError(reason)
     return Cart(
         items=lines,
         exclusions=sorted(set(p.allergens) | limits.avoid),
-        blocked=limits.blocked,
+        blocked=bool(reason),
+        blocked_reason=reason,
+        has_custom_limits=limits.budget < p.budget or limits.minutes < 999,
+        max_minutes=limits.minutes if limits.minutes < 999 else None,
         total=total,
         budget=budget,
-        eta_minutes=max((d.eta_minutes for d in lines), default=0),
+        eta_minutes=eta,
     )
 
 
@@ -362,6 +381,9 @@ def add_to_cart(
     """Add or set quantity (set zero to remove). Optional atomic swap using replace_dish_id."""
     with db() as c:
         cart = json.loads(current(c)["cart"])
+        reducing = (
+            not replace_dish_id and mode == "set" and quantity < cart.get(dish_id, 0)
+        )
         if replace_dish_id:
             if replace_dish_id not in cart:
                 raise ValueError("Missing original dish")
@@ -380,7 +402,7 @@ def add_to_cart(
             if cart
             else safety_only(active_limits(c))
         )
-        result = summary(cart, profile(c), limits)
+        result = summary(cart, profile(c), limits, allow_over_limit=reducing)
         c.execute(
             "UPDATE users SET cart=?,limits=?,confirmation=NULL,waiting=0 WHERE id=?",
             (json.dumps(cart), limits.model_dump_json(), uid.get()),
@@ -392,7 +414,12 @@ def add_to_cart(
 def view_cart() -> Cart:
     """Read your current cart."""
     with db() as c:
-        return summary(json.loads(current(c)["cart"]), profile(c), active_limits(c))
+        return summary(
+            json.loads(current(c)["cart"]),
+            profile(c),
+            active_limits(c),
+            allow_over_limit=True,
+        )
 
 
 @mcp.tool()

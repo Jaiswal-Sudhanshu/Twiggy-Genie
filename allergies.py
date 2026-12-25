@@ -11,8 +11,8 @@ ALIASES = {
     "soy": r"soy(?:a)?|soybeans?",
     "shellfish": r"shellfish|prawns?|shrimp|crabs?",
 }
-CUE = r"allerg(?:y|ies|ic|en)|intoleran(?:ce|t)|sensitivity|sensitive to|cannot eat|can't eat|react to|avoid|without|exclude|no|bina|free|mat daalna"
-MEDICAL = r"\b(?:allerg\w*|intoleran\w*|sensitive to|sensitivity|can't eat|cannot eat|react to|celiac|coeliac)\b"
+CUE = r"allerg(?:y|ies|ic|en)|intoleran(?:ce|t)|sensitivity|sensitive to|(?:cannot|can't|can not|don't) (?:eat|have|consume|tolerate)|react to|avoid|without|exclude|skip|hold the|leave out|no|bina|free|mat daalna"
+MEDICAL = r"\b(?:allerg\w*|intoleran\w*|sensitive to|sensitivity|(?:cannot|can't|can not|don't) (?:eat|have|consume|tolerate)|react to|celiac|coeliac)\b"
 
 
 def exclusions(text):

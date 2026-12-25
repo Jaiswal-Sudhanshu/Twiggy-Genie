@@ -54,6 +54,9 @@ async function refresh() {
             mode: "set",
           });
           key = null;
+          document
+            .querySelectorAll("#messages button")
+            .forEach((b) => b.remove());
           await refresh();
         } catch (e) {
           alert(e.message);
@@ -61,26 +64,39 @@ async function refresh() {
       };
     }
   }
+  if (!document.querySelector("article").classList.contains("started"))
+    discover();
+  if (
+    $("total").textContent !== "₹" + c.total &&
+    !matchMedia("(prefers-reduced-motion: reduce)").matches
+  )
+    $("count").animate(
+      [{ transform: "scale(1.15)" }, { transform: "scale(1)" }],
+      { duration: 300 },
+    );
   $("count").textContent = count + " item" + (count === 1 ? "" : "s");
+  $("empty").hidden = count > 0;
   $("total").textContent = "₹" + c.total;
+  const balance = c.budget - c.total;
   $("eta").textContent = count
-    ? c.eta_minutes + " min · ₹" + (c.budget - c.total) + " left in budget"
+    ? c.eta_minutes +
+      " min · ₹" +
+      Math.abs(balance) +
+      (balance < 0 ? " over budget" : " left in budget")
     : "";
-  $("status").textContent = count
-    ? "Cart limit ₹" +
+  $("status").textContent = c.blocked
+    ? c.blocked_reason
+    : "Cart limit ₹" +
       c.budget +
-      " · Checked against saved dietary restrictions"
-    : "";
+      (c.max_minutes !== null ? " · " + c.max_minutes + " min limit" : "");
+  $("resetBounds").hidden = !c.has_custom_limits;
+  $("resetBounds").onclick = () => send("Reset limits");
   $("review").disabled = !count || c.blocked;
   $("mobileCart").textContent = "View cart · " + count + " · ₹" + c.total;
-  $("avoid").textContent = c.blocked
-    ? "Ordering paused • Review preferences"
-    : c.exclusions.length
-      ? "Avoiding " + c.exclusions.join(", ")
-      : "No exclusions selected";
-  if (c.blocked)
-    $("status").textContent =
-      "Unverified restriction. Review preferences before ordering.";
+  $("avoid").textContent = c.exclusions.length
+    ? "Avoiding " + c.exclusions.join(", ")
+    : "No exclusions selected";
+  if (c.blocked) $("mobileCart").textContent = "Checkout paused · View cart";
 }
 async function events(r, handle) {
   let buffer = "";
@@ -107,6 +123,19 @@ async function watch(order) {
         "OUT_FOR_DELIVERY",
         "DELIVERED",
       ];
+      if (s === "CANCELLED") progress.remove();
+      else
+        add(
+          el,
+          "small",
+          [
+            "Waiting for the restaurant",
+            "Order accepted",
+            "Cooking your meal",
+            "On the way",
+            "Enjoy your meal",
+          ][stages.indexOf(s)],
+        );
       if (s !== "CANCELLED")
         stages.forEach((stage, i) => {
           const dot = add(
@@ -219,7 +248,9 @@ $("composer").onsubmit = (e) => {
 };
 document
   .querySelectorAll(".choices button")
-  .forEach((b) => (b.onclick = () => send(b.firstChild.textContent.trim())));
+  .forEach(
+    (b) => (b.onclick = () => send(b.querySelector("span").textContent)),
+  );
 $("review").onclick = () => send("Preview order");
 $("setup").onclick =
   $("profileBtn").onclick =
@@ -274,8 +305,12 @@ async function start() {
   for (const k in p) $("profile").elements.namedItem(k).value = p[k] ?? "";
   await refresh();
   const orders = await api("orders");
-  if (orders.length && !["CANCELLED", "DELIVERED"].includes(orders[0].status))
-    watch(orders[0]);
+  if (orders.length && !["CANCELLED", "DELIVERED"].includes(orders[0].status)) {
+    document.querySelector("article").classList.add("started");
+    watch(orders[0]).catch(() =>
+      add($("messages"), "div", "Check order status to reconnect.", "bubble"),
+    );
+  }
 }
 let registered = false;
 sessionStorage.removeItem("token");
@@ -298,9 +333,10 @@ start().catch((e) => {
 
 function dishCard(parent, d) {
   const el = add(parent, "div", "", "food");
-  const art = $("hero").querySelector("svg").cloneNode(true);
-  art.setAttribute("aria-hidden", "true");
-  el.append(art);
+  photo(el, d);
+  const marker = add(el, "span", "●", "diet");
+  if (d.veg_type !== "veg") marker.classList.add("other");
+  marker.setAttribute("aria-hidden", "true");
   const info = add(el, "div", "");
   add(info, "b", d.name + " · ₹" + d.price);
   if (d.restaurant_name) add(info, "small", d.restaurant_name);
@@ -453,3 +489,144 @@ async function showChoices(parent, result, request) {
     }
   };
 }
+
+// Each WebP holds 16 thumbnails in row-major order. Portion variants share art.
+const photos = [
+  "Veg Manchurian",
+  "Chilli Paneer",
+  "Masala Dosa",
+  "Veg Hakka Noodles",
+  "Idli Sambar",
+  "Pav Bhaji",
+  "Paneer Butter Masala",
+  "Dal Makhani",
+  "Hyderabadi Chicken Biryani",
+  "Butter Chicken",
+  "Veg Dum Biryani",
+  "Schezwan Fried Rice",
+  "Veg Thali",
+  "Chocolate Brownie",
+  "Gulab Jamun",
+  "Quinoa Salad",
+  "Aloo Paratha",
+  "Bhel Puri",
+  "Chettinad Chicken",
+  "Chicken Kathi Roll",
+  "Chole Bhature",
+  "Crab Masala",
+  "Dabeli",
+  "Egg Biryani",
+  "Egg Fried Rice",
+  "Fish Fry",
+  "Fruit Custard",
+  "Grilled Chicken Bowl",
+  "Jeera Rice",
+  "Kadai Paneer",
+  "Kung Pao Chicken",
+  "Lemon Rice",
+  "Medu Vada",
+  "Millet Khichdi",
+  "Mutton Biryani",
+  "Mysore Masala Dosa",
+  "Paneer Biryani",
+  "Paneer Tikka Salad",
+  "Pani Puri",
+  "Peanut Chikki",
+  "Prawn Curry",
+  "Rasmalai",
+  "Rava Upma",
+  "Rogan Josh",
+  "Sprouts Chaat",
+  "Vada Pav",
+];
+function photo(parent, dish) {
+  const n = photos.indexOf(dish.name.split(" (")[0]);
+  if (n < 0) return;
+  const art = add(parent, "span", "", "photo");
+  art.setAttribute("aria-hidden", "true");
+  art.style.backgroundImage = "url(/photos/" + Math.floor(n / 16) + ".webp)";
+  art.style.backgroundPosition =
+    ((n % 4) * 100) / 3 + "% " + ((Math.floor(n / 4) % 4) * 100) / 3 + "%";
+}
+let version = 0;
+const pressed = (id) => $(id).getAttribute("aria-pressed") === "true";
+async function discover() {
+  const current = ++version;
+  const list = $("picks");
+  const veg = pressed("vegOnly"),
+    fast = pressed("fast"),
+    cap = $("cap").value;
+  list.replaceChildren();
+  list.setAttribute("aria-busy", "true");
+  for (let i = 0; i < 3; i++) add(list, "span", "", "skeleton");
+  try {
+    const dishes = await api(
+      "picks?" + new URLSearchParams({ veg, fast, cap }),
+    );
+    if (current !== version) return;
+    list.replaceChildren();
+    if (!dishes.length)
+      add(
+        list,
+        "small",
+        "No matches. Check your filters and remaining budget.",
+      );
+    for (const dish of dishes) {
+      const card = add(list, "button", "", "meal");
+      photo(card, dish);
+      const info = add(card, "span", "");
+      add(info, "strong", dish.name.split(" (")[0]);
+      add(info, "small", "₹" + dish.price + " · " + dish.eta_minutes + " min");
+      card.title =
+        dish.name +
+        " · " +
+        dish.restaurant_name +
+        " · " +
+        dish.veg_type +
+        " · " +
+        (dish.allergens.length
+          ? "Contains " + dish.allergens.join(", ")
+          : "No allergens listed");
+      card.setAttribute(
+        "aria-label",
+        "Add and preview " + card.title + " · ₹" + dish.price,
+      );
+      card.onclick = () =>
+        send(
+          "Show meals" + (cap === "100000" ? "" : " under ₹" + cap),
+          dish.id,
+          "Add " + dish.name + " · ₹" + dish.price,
+        );
+    }
+  } catch {
+    if (current !== version) return;
+    list.replaceChildren();
+    add(list, "button", "Retry suggestions").onclick = discover;
+  } finally {
+    if (current === version) list.setAttribute("aria-busy", "false");
+  }
+}
+for (const id of ["vegOnly", "fast"])
+  $(id).onclick = () => {
+    $(id).setAttribute("aria-pressed", String(!pressed(id)));
+    discover();
+  };
+$("cap").onchange = discover;
+function theme(light) {
+  document.documentElement.classList.toggle("light", light);
+  $("theme").textContent = light ? "☾" : "☀︎";
+  $("theme").setAttribute(
+    "aria-label",
+    "Switch to " + (light ? "dark" : "light") + " theme",
+  );
+}
+$("theme").onclick = () => {
+  const light = !document.documentElement.classList.contains("light");
+  theme(light);
+  try {
+    localStorage.setItem("twiggyTheme", light ? "light" : "dark");
+  } catch {}
+};
+try {
+  theme(localStorage.getItem("twiggyTheme") === "light");
+} catch {}

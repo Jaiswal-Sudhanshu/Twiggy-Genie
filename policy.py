@@ -7,6 +7,7 @@ class Limits(BaseModel):
     budget: int = Field(default=100000, ge=0, le=100000)
     minutes: int = Field(default=999, ge=0)
     avoid: frozenset[str] = frozenset()
+    eggetarian: bool = False
     veg: bool = False
     jain: bool = False
     blocked: bool = False
@@ -16,6 +17,7 @@ class Limits(BaseModel):
             budget=min(self.budget, other.budget),
             minutes=min(self.minutes, other.minutes),
             avoid=self.avoid | other.avoid,
+            eggetarian=self.eggetarian or other.eggetarian,
             veg=self.veg or other.veg,
             jain=self.jain or other.jain,
             blocked=self.blocked or other.blocked,
@@ -37,5 +39,5 @@ class Limits(BaseModel):
             and not d.jain_friendly
         ):
             raise ValueError("Conflicts with the requested diet.")
-        if d.eta_minutes > self.minutes:
-            raise ValueError("Outside your delivery time limit.")
+        if self.eggetarian and d.veg_type not in ("veg", "egg"):
+            raise ValueError("Conflicts with the requested eggetarian diet.")
