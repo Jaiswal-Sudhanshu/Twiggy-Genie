@@ -8,7 +8,7 @@ In the first December 25 public test, one Veg Manchurian cost ₹286. Doubling i
 
 ## Minutes 3–6 · Trace the request
 
-Open [client.js](client.js) and follow send() to the streaming handler in [app.py](app.py). The event stream carries named calls, response text and the structured result. The event queue lets the page display tool activity before the result. Text is streamed from a composed response. No language model is generating tokens.
+Open [client.js](client.js) and follow send() to the streaming handler in [app.py](app.py). The event stream carries named calls, response text and the structured result. The event queue lets the page display tool activity before the result. Text is streamed from a composed response. The server composes this reply. The optional on-device model is confined to dish comparisons.
 
 Show how [genie.py](genie.py) invokes the same FastMCP registry that serves external clients. The browser uses a same-site HttpOnly session. The MCP endpoint requires a bearer token. Explain how the request identity determines which cart can be updated.
 
@@ -36,4 +36,28 @@ Try “order paneer” and then “no dairy please”. The earlier cart must cle
 
 The 40 development cases include repeated templates. The four unmatched requests count as misses. They concern unavailable chicken biryani for two in Delhi and Pune and desserts within ₹150 in Mumbai and Hyderabad. Describe a possible next experiment with held-out paraphrases and multi-turn changes.
 
-Discuss the trade-off of one SQLite instance on ephemeral storage. For durable accounts, migrate to managed storage, add migrations and retention tests, and verify consistency under simultaneous edits. Keep the deterministic checkout rules even if a future model proposes tool calls. Explain the use of Codex in drafting the code and tests, and identify what you have personally reproduced.
+Compare SQLite during development with Neon PostgreSQL in the live service. Explain how a per-user database lock supports concurrent checkout and where synchronous database calls can still delay an async server. Keep the deterministic checkout rules even if a future model proposes tool calls. Explain the use of Codex in drafting the code and tests, and identify what you have personally reproduced.
+
+## Rehearsal questions
+
+Try answering before looking at the code. A good answer names the invariant, the function that enforces it and a failing example.
+
+**What happens if an assistant calls place_order twice?**
+
+Trace the authenticated owner through app.py, storage.transaction and commerce.place_order. PostgreSQL locks that user row. The first call consumes the confirmation and creates a receipt in the same transaction. The second call sees the cleared confirmation. Explain why a lost network response should lead to checking order history before making another purchase.
+
+**When does the agent ask instead of act?**
+
+Compare “paneer or dosa under ₹400” with “compare lunch under ₹350”. The first requests a choice. The second returns up to three distinct candidate dishes without adding anything. Selection sends the original request with a dish ID. Genie reruns filters and checks the menu again before adding. Show test_ineligible_choice to explain what happens if preferences change.
+
+**What is the AI contribution?**
+
+The backend uses a local TF-IDF ranker and deterministic intent parsing. Trace the words “light”, “fastest” and “cheapest”. Explain how document frequency changes cosine similarity. The optional browser model only highlights an index from the displayed list. The browser test supplies both a valid index and an invalid command. Neither can place an order. State clearly that this integration was tested using simulated model responses.
+
+**How would you evaluate it beyond 36/40?**
+
+The sample contains 13 distinct first-turn strings across 40 profiles. Split future evaluations by prompt family and city. Measure exact item selection, cart state after each edit, unsafe actions, clarification rate, latency percentiles and cost. Count unsupported catalogue requests separately while retaining the original score. No hidden results are available.
+
+**What would you change before real payments?**
+
+Require an explicit user-controlled approval channel. Add idempotency keys and payment reconciliation, durable event delivery, structured redacted logs and verified ingredient provenance. Review retention, consent and deletion obligations before collecting real customer details.

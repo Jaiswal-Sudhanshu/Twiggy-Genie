@@ -72,15 +72,15 @@ The last three commands require a running server and accept an optional base URL
 
 ### Current public run · 25 December 2026
 
-[Walkthrough guide](WALKTHROUGH.md) · [Per-case public results](public-postgres.json) · [Cart policy](policy.py)
+[Walkthrough guide](WALKTHROUGH.md) · [Per-case public results](public-comparison.json) · [Cart policy](policy.py)
 
-The deployed build passed 36 of 40 official sample first turns, with zero measured constraint violations, a mean of 3.075 tool calls, 581.8 ms mean chat latency and $0 external model cost. The run used three concurrent clients through a proxy after warm-up. The remote SDK exercised all eight tools successfully. All 24 local SQLite tests passed. Both browser widths (390 and 1366 pixels) passed before the database cutover. These results do not cover hidden tasks.
+The deployed build passed 36 of 40 official sample first turns, with zero measured constraint violations, a mean of 3.075 tool calls, 526.1 ms mean chat latency and $0 external model cost. The run used three concurrent clients through a proxy after warm-up. The remote SDK exercised all eight tools successfully. All 34 local tests passed. Both browser widths (390 and 1366 pixels) passed checkout and cancellation on the PostgreSQL deployment. These results do not cover hidden tasks.
 
-[The live regression suite](regression.py) verified that a newly declared dairy restriction removes paneer, invalidates its old confirmation and blocks direct re-addition. Unmatched pizza edits left the original dish alone. When two portions would exceed ₹300, an explicit cheaper-pair request returned two Pav Bhaji portions for ₹228 with spice 4/5. The previous build returned a milder pair. The earlier public UI test used guest profiles through a proxy with Chromium certificate checks disabled for the proxy. HTTP and MCP tests used certificate verification.
+[The live regression suite](regression.py) verified that a newly declared dairy restriction removes paneer, invalidates its old confirmation and blocks direct re-addition. Unmatched pizza edits left the original dish alone. When two portions would exceed ₹300, an explicit cheaper-pair request returned two Pav Bhaji portions for ₹228 with spice 4/5. The previous build returned a milder pair. The public UI test used guest profiles through a proxy with Chromium certificate checks disabled for the proxy. HTTP and MCP tests used certificate verification.
 
 On 25 December a guest added D0001 and retained the same session, cart and ₹710 budget through a second Render deployment. The test profile was deleted using the web session flow. A separate local PostgreSQL restart test preserved an outstanding preview. Two concurrent placement attempts produced one order and one rejection. See [verify_postgres.py](verify_postgres.py).
 
-A separate local concurrency smoke check used eight workers to create 16 profiles and verify 64 cart budget reads. This is a small isolation check. It does not establish production capacity. [The CI workflow](.github/workflows/quality.yml) defines checks for pushes and pull requests including pip-audit. The measurements here come from independent test runs.
+A separate local concurrency smoke check used eight workers to create 16 profiles and verify 64 cart budget reads. This is a small isolation check. It does not establish production capacity. [The CI workflow](.github/workflows/quality.yml) defines checks for pushes and pull requests including pip-audit. The quality and PostgreSQL jobs both passed in [GitHub Actions run 5](https://github.com/Jaiswal-Sudhanshu/Twiggy-Genie/actions/runs/51741493176). The dependency scan initially reported five advisories for mcp 1.29.0. After upgrading to 1.30.0, pip-audit reported no known vulnerabilities in the resolved dependencies. Scanning does not certify application security.
 
 ### Initial deployment baseline · 25 December 2026
 
@@ -88,14 +88,14 @@ All eight MCP tools passed the remote SDK checks in verify.py. A guest browser s
 
 ### Local development run
 
-Local PostgreSQL evaluation on the official 40 intents, including repeated templates. See results.json for individual outcomes.
+Local SQLite evaluation on the official 40 intents, including repeated templates. See results.json for individual outcomes.
 
 | Measurement | Local run |
 |---|---:|
 | Task success | 36/40 (90%) |
 | Measured constraint violations | 0 |
 | Mean tool calls | 3.075 |
-| Mean HTTP chat latency including streaming | 112.875 ms |
+| Mean HTTP chat latency including streaming | 106.95 ms |
 | External model API cost | $0 |
 
 The evaluator sends each original first turn through HTTP with a fresh user, reads the actual cart and order history, and checks preview, refusal or clarification. It checks diet, listed allergens, spend and premature placement. It counts an unmatched restaurant clarification for the injection request and a budget warning for the bulk request. Separate tests verify injected fields are excluded and two approvals are necessary. Latency excludes setup and verification. No hidden tests were available. Hosting and CPU costs are excluded.
@@ -106,7 +106,13 @@ Misses 15 and 29 requested chicken biryani for two in Delhi and Pune. Genie now 
 
 Build with `docker build -t twiggy .` and run with `docker run --rm -p 8000:8000 -v twiggy-state:/state twiggy`. Use one replica with a writable persistent /state directory, TLS, SSE buffering disabled, and a health probe at /health. Set ALLOWED_HOSTS to include your actual hostname. Railway and Render public host variables are recognized automatically. Set environment variables directly using .env.example as a reference.
 
-Deployed features include auth, profiles, cart and checkout, status simulation, MCP, streaming UI, order events, last single-item reorder and evaluations. Limited Hinglish phrases and time-of-day ranking. Optional browser dictation and spoken replies depend on device support. Review the transcript before sending. Speech services may process data externally. Microphone and audio output were not tested. Shared group orders are not implemented. Language understanding uses rules and local statistical retrieval. Arbitrary paraphrases, compound requests and negation can fail. Catalogue labels are synthetic and cannot guarantee food safety. The demo includes per-process request limits, automatic expired guest cleanup on session creation and a delete-data control. No production payment path.
+Deployed features include auth, profiles, cart and checkout, status simulation, MCP, streaming UI, order events, last single-item reorder and evaluations. Limited Hinglish phrases and time-of-day ranking. Optional browser dictation and spoken replies depend on device support. Review the transcript before sending. Speech services may process data externally. Browser tests simulate transcript input, speech output and denied permission. Physical audio and live model inference are unverified. Shared group orders are not implemented. Language understanding uses rules and local statistical retrieval. Arbitrary paraphrases, compound requests and negation can fail. Catalogue labels are synthetic and cannot guarantee food safety. The demo includes per-process request limits, automatic expired guest cleanup on session creation and a delete-data control. No production payment path.
+
+## Try a comparison
+
+Choose **Compare lunch under ₹350**. The cart stays empty until you choose an item. You can also try “show fastest veg meals rated 4.1+ within half an hour”. Rating here filters restaurants. For a Hinglish example, try “Mujhe 300 rupaye ke andar kuch teekha chahiye, bina moongfali”.
+
+If a supported browser already has its local language model ready, **Compare with on-device AI** can highlight one eligible option. This optional step has no access to checkout and does not require a cloud API key. The interface remains usable without it. The browser suite uses simulated responses for this feature. The official sample evaluation measures server behavior without this optional model.
 
 ## AI usage log
 

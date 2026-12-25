@@ -47,3 +47,9 @@ Set a ₹1,000 profile budget and request “spicy veg under ₹300”. Previous
 Before routing an intent, apply_restrictions merges new safety limits, removes conflicting lines and cancels stale approval inside one database transaction. [edits.py](edits.py) checks the source dish before a replacement is ranked. A cheaper pair preserves the requested hot or mild range. [regression.py](regression.py) exercises these paths over HTTP including attempts to reuse a previous preview.
 
 Startup checks the database schema. To allow idle compute to suspend, repeated PostgreSQL liveness probes check only the application. The UI also supports optional browser speech services. Dictation requires explicit activation and leaves text in the composer for review. Audio handling depends on the browser provider.
+
+## Suggestions and optional local AI
+
+The comparison path produces up to three distinct dishes after the same eligibility checks used by ordinary chat. The browser may offer local AI when its LanguageModel API reports an already available model. The user explicitly starts comparison. Only the request and selected dish attributes go into the local prompt. Restaurant descriptions, authentication tokens and checkout IDs are excluded. The output must be a single valid option index. Invalid responses or timeouts leave the list available.
+
+A highlighted item has no authority. A click submits the original request and the chosen ID, then the server recomputes eligibility and checks the selected menu. The same cart transaction checks price and restrictions. The remaining approval steps are unchanged. External MCP clients can use their own language models through the existing eight tools.
