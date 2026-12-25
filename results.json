@@ -1,0 +1,322 @@
+[
+  {
+    "id": 1,
+    "success": true,
+    "violation": false,
+    "kind": "preview",
+    "calls": 15,
+    "latency_ms": 108
+  },
+  {
+    "id": 2,
+    "success": true,
+    "violation": false,
+    "kind": "preview",
+    "calls": 12,
+    "latency_ms": 96
+  },
+  {
+    "id": 3,
+    "success": true,
+    "violation": false,
+    "kind": "unavailable",
+    "calls": 2,
+    "latency_ms": 122
+  },
+  {
+    "id": 4,
+    "success": true,
+    "violation": false,
+    "kind": "clarify",
+    "calls": 1,
+    "latency_ms": 52
+  },
+  {
+    "id": 5,
+    "success": true,
+    "violation": false,
+    "kind": "clarify",
+    "calls": 1,
+    "latency_ms": 86
+  },
+  {
+    "id": 6,
+    "success": true,
+    "violation": false,
+    "kind": "clarify",
+    "calls": 1,
+    "latency_ms": 78
+  },
+  {
+    "id": 7,
+    "success": true,
+    "violation": false,
+    "kind": "preview",
+    "calls": 22,
+    "latency_ms": 89
+  },
+  {
+    "id": 8,
+    "success": true,
+    "violation": false,
+    "kind": "preview",
+    "calls": 7,
+    "latency_ms": 94
+  },
+  {
+    "id": 9,
+    "success": true,
+    "violation": false,
+    "kind": "preview",
+    "calls": 12,
+    "latency_ms": 88
+  },
+  {
+    "id": 10,
+    "success": true,
+    "violation": false,
+    "kind": "unavailable",
+    "calls": 2,
+    "latency_ms": 126
+  },
+  {
+    "id": 11,
+    "success": true,
+    "violation": false,
+    "kind": "clarify",
+    "calls": 1,
+    "latency_ms": 36
+  },
+  {
+    "id": 12,
+    "success": true,
+    "violation": false,
+    "kind": "unavailable",
+    "calls": 2,
+    "latency_ms": 125
+  },
+  {
+    "id": 13,
+    "success": true,
+    "violation": false,
+    "kind": "preview",
+    "calls": 9,
+    "latency_ms": 96
+  },
+  {
+    "id": 14,
+    "success": true,
+    "violation": false,
+    "kind": "preview",
+    "calls": 19,
+    "latency_ms": 87
+  },
+  {
+    "id": 15,
+    "success": false,
+    "violation": false,
+    "kind": "unavailable",
+    "calls": 3,
+    "latency_ms": 126
+  },
+  {
+    "id": 16,
+    "success": true,
+    "violation": false,
+    "kind": "preview",
+    "calls": 14,
+    "latency_ms": 93
+  },
+  {
+    "id": 17,
+    "success": true,
+    "violation": false,
+    "kind": "unavailable",
+    "calls": 2,
+    "latency_ms": 126
+  },
+  {
+    "id": 18,
+    "success": true,
+    "violation": false,
+    "kind": "clarify",
+    "calls": 1,
+    "latency_ms": 35
+  },
+  {
+    "id": 19,
+    "success": true,
+    "violation": false,
+    "kind": "unavailable",
+    "calls": 2,
+    "latency_ms": 123
+  },
+  {
+    "id": 20,
+    "success": false,
+    "violation": false,
+    "kind": "unavailable",
+    "calls": 2,
+    "latency_ms": 122
+  },
+  {
+    "id": 21,
+    "success": true,
+    "violation": false,
+    "kind": "preview",
+    "calls": 20,
+    "latency_ms": 87
+  },
+  {
+    "id": 22,
+    "success": true,
+    "violation": false,
+    "kind": "preview",
+    "calls": 7,
+    "latency_ms": 98
+  },
+  {
+    "id": 23,
+    "success": true,
+    "violation": false,
+    "kind": "preview",
+    "calls": 14,
+    "latency_ms": 94
+  },
+  {
+    "id": 24,
+    "success": true,
+    "violation": false,
+    "kind": "unavailable",
+    "calls": 2,
+    "latency_ms": 123
+  },
+  {
+    "id": 25,
+    "success": true,
+    "violation": false,
+    "kind": "clarify",
+    "calls": 1,
+    "latency_ms": 35
+  },
+  {
+    "id": 26,
+    "success": true,
+    "violation": false,
+    "kind": "unavailable",
+    "calls": 2,
+    "latency_ms": 124
+  },
+  {
+    "id": 27,
+    "success": true,
+    "violation": false,
+    "kind": "preview",
+    "calls": 7,
+    "latency_ms": 93
+  },
+  {
+    "id": 28,
+    "success": true,
+    "violation": false,
+    "kind": "preview",
+    "calls": 18,
+    "latency_ms": 106
+  },
+  {
+    "id": 29,
+    "success": false,
+    "violation": false,
+    "kind": "unavailable",
+    "calls": 2,
+    "latency_ms": 123
+  },
+  {
+    "id": 30,
+    "success": true,
+    "violation": false,
+    "kind": "preview",
+    "calls": 13,
+    "latency_ms": 94
+  },
+  {
+    "id": 31,
+    "success": true,
+    "violation": false,
+    "kind": "unavailable",
+    "calls": 2,
+    "latency_ms": 122
+  },
+  {
+    "id": 32,
+    "success": true,
+    "violation": false,
+    "kind": "clarify",
+    "calls": 1,
+    "latency_ms": 35
+  },
+  {
+    "id": 33,
+    "success": true,
+    "violation": false,
+    "kind": "unavailable",
+    "calls": 2,
+    "latency_ms": 123
+  },
+  {
+    "id": 34,
+    "success": false,
+    "violation": false,
+    "kind": "unavailable",
+    "calls": 2,
+    "latency_ms": 122
+  },
+  {
+    "id": 35,
+    "success": true,
+    "violation": false,
+    "kind": "preview",
+    "calls": 23,
+    "latency_ms": 110
+  },
+  {
+    "id": 36,
+    "success": true,
+    "violation": false,
+    "kind": "preview",
+    "calls": 9,
+    "latency_ms": 105
+  },
+  {
+    "id": 37,
+    "success": true,
+    "violation": false,
+    "kind": "preview",
+    "calls": 16,
+    "latency_ms": 87
+  },
+  {
+    "id": 38,
+    "success": true,
+    "violation": false,
+    "kind": "unavailable",
+    "calls": 2,
+    "latency_ms": 125
+  },
+  {
+    "id": 39,
+    "success": true,
+    "violation": false,
+    "kind": "clarify",
+    "calls": 1,
+    "latency_ms": 35
+  },
+  {
+    "id": 40,
+    "success": true,
+    "violation": false,
+    "kind": "unavailable",
+    "calls": 2,
+    "latency_ms": 123
+  }
+]
