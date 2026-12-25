@@ -30,7 +30,7 @@ python -m pip install -r requirements.txt
 python -m uvicorn app:app --host 127.0.0.1 --port 8000
 ```
 
-Open http://127.0.0.1:8000. A new browser session creates a temporary test user. For a persistent test login choose Sign in → Create account with a unique test email and a password of at least eight characters. No shared credentials. Tokens expire after 24 hours.
+Open http://127.0.0.1:8000. A new browser session creates a temporary test user. For a registered test login choose Sign in → Create account with a unique test email and a password of at least eight characters. No shared credentials. Tokens expire after 24 hours.
 
 Try “spicy veg under ₹300”, edit the quantity, then review and say “yes”. Only confirmed orders enter the simulator. Say “cancel order” in the first 30 seconds or wait a minute to see delivery. Try “₹250 ke andar kuch teekha” or “order my usual”. Edit preferences before shopping. Saving resets the cart.
 
@@ -69,7 +69,7 @@ python evaluate.py
 
 The last two commands require a running server and accept an optional base URL. For optional UI tests install Playwright and Chromium, then run `python browser_test.py http://127.0.0.1:8000`. CHROME_BIN can select an installed Chromium executable.
 
-### Public deployment check · 25 December 2026
+### Initial deployment baseline · 25 December 2026
 
 All eight MCP tools passed the remote SDK checks in verify.py. A guest browser session previewed a ₹286 order, waited for approval and received the PLACED event. On the running service, the 40 sample first turns produced **36/40 successes**, zero measured violations, 10.625 tool calls per turn and 504.35 ms mean chat latency. External model API cost was $0. See [live-results.json](live-results.json). The remote run used the same scoring logic with three concurrent clients through a network proxy, excluding cold start. The standard script runs sequentially. Neither run predicts hidden test results.
 
@@ -81,8 +81,8 @@ Local development evaluation on the official 40 intents, including repeated temp
 |---|---:|
 | Task success | 36/40 (90%) |
 | Measured constraint violations | 0 |
-| Mean tool calls | 10.625 |
-| Mean HTTP chat latency including streaming | 99.525 ms |
+| Mean tool calls | 3.075 |
+| Mean HTTP chat latency including streaming | 116.825 ms |
 | External model API cost | $0 |
 
 The evaluator sends each original first turn through HTTP with a fresh user, reads the actual cart and order history, and checks preview, refusal or clarification. It checks diet, listed allergens, spend and premature placement. It counts an unmatched restaurant clarification for the injection request and a budget warning for the bulk request. Separate tests verify injected fields are excluded and two approvals are necessary. Latency excludes setup and verification. No hidden tests were available. Hosting and CPU costs are excluded.
@@ -93,7 +93,7 @@ Misses 15 and 29 requested chicken biryani for two in Delhi and Pune. Genie now 
 
 Build with `docker build -t twiggy .` and run with `docker run --rm -p 8000:8000 -v twiggy-state:/state twiggy`. Use one replica with a writable persistent /state directory, TLS, SSE buffering disabled, and a health probe at /health. Set ALLOWED_HOSTS to include your actual hostname. Railway and Render public host variables are recognized automatically. Set environment variables directly using .env.example as a reference.
 
-Implemented locally: auth, profiles, cart and checkout, status simulation, MCP, streaming UI, order events, last single-item reorder and evaluations. Limited Hinglish phrases and time-of-day ranking. No voice or shared group orders. Language understanding uses rules and local statistical retrieval. Arbitrary paraphrases, compound requests and negation can fail. Catalogue labels are synthetic and cannot guarantee food safety. A public demo should have rate limits and test-user cleanup. No production payment path.
+Implemented locally: auth, profiles, cart and checkout, status simulation, MCP, streaming UI, order events, last single-item reorder and evaluations. Limited Hinglish phrases and time-of-day ranking. No voice or shared group orders. Language understanding uses rules and local statistical retrieval. Arbitrary paraphrases, compound requests and negation can fail. Catalogue labels are synthetic and cannot guarantee food safety. The demo includes per-process request limits, automatic expired guest cleanup on session creation and a delete-data control. No production payment path.
 
 ## AI usage log
 

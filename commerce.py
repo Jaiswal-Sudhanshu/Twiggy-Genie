@@ -16,6 +16,8 @@ from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import BaseModel, Field, field_validator
 
+from policy import Limits
+
 
 def load(name):
     return json.loads((Path(__file__).parent / "data" / f"{name}.json").read_text())
@@ -96,11 +98,18 @@ def db():
 
 with db() as c:
     c.executescript("""
- CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,email TEXT UNIQUE,password TEXT,profile TEXT,cart TEXT DEFAULT '{}',confirmation TEXT,expiry REAL,waiting INTEGER DEFAULT 0);
+ CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY AUTOINCREMENT,email TEXT UNIQUE,password TEXT,profile TEXT,cart TEXT DEFAULT '{}',confirmation TEXT,expiry REAL,waiting INTEGER DEFAULT 0);
  CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,owner INTEGER,expiry REAL);
  CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY,owner INTEGER,created REAL,receipt TEXT,cancelled INTEGER DEFAULT 0);
  CREATE INDEX IF NOT EXISTS by_owner ON orders(owner,created);
  """)
+
+    if "limits" not in {row[1] for row in c.execute("PRAGMA table_info(users)")}:
+        c.execute("ALTER TABLE users ADD COLUMN limits TEXT NOT NULL DEFAULT '{}'")
+
+
+def active_limits(c):
+    return Limits.model_validate_json(current(c)["limits"])
 
 
 def digest(t):
@@ -169,6 +178,7 @@ class Restaurant(BaseModel):
     is_open: bool
     eta_minutes: int
     min_price: int
+    matches: list[Dish] | None = None
 
 
 class Search(BaseModel):
@@ -231,6 +241,7 @@ def search_restaurants(
     max_eta: int | None = None,
     query: str = "",
     city: str = "",
+    include_matches: bool = False,
 ) -> Search:
     """Open restaurants in your delivery city. ETA and price reflect matching eligible dishes."""
     with db() as c:
@@ -258,6 +269,7 @@ def search_restaurants(
             out.append(
                 Restaurant(
                     **r,
+                    matches=ds if include_matches else None,
                     eta_minutes=min(d["eta_minutes"] for d in ds),
                     min_price=min(d["price"] for d in ds),
                 )
@@ -276,7 +288,7 @@ def get_menu(restaurant_id: str) -> Menu:
     return Menu(restaurant_id=restaurant_id, is_open=r["is_open"], dishes=menu(r, p))
 
 
-def summary(cart, p):
+def summary(cart, p, limits):
     lines = []
     for key, n in cart.items():
         d = dishes.get(key)
@@ -288,17 +300,18 @@ def summary(cart, p):
         lines.append(
             Line(**d, quantity=n, eta_minutes=travel(r, p) + d["prep_minutes"])
         )
+    for line in lines:
+        limits.validate_line(line)
     if len({d.restaurant_id for d in lines}) > 1:
         raise ValueError("Use one restaurant per cart")
     total = sum(d.price * d.quantity for d in lines)
-    if total > p.budget:
-        raise ValueError(
-            f"₹{total} exceeds your ₹{p.budget} budget. Change budget first."
-        )
+    budget = min(p.budget, limits.budget)
+    if total > budget:
+        raise ValueError(f"₹{total} exceeds your ₹{budget} cart budget.")
     return Cart(
         items=lines,
         total=total,
-        budget=p.budget,
+        budget=budget,
         eta_minutes=max((d.eta_minutes for d in lines), default=0),
     )
 
@@ -309,6 +322,7 @@ def add_to_cart(
     quantity: int = Field(1, ge=0, le=100),
     mode: Literal["add", "set"] = "add",
     replace_dish_id: str | None = None,
+    constraints: Limits | None = None,
 ) -> Cart:
     """Add or set quantity (set zero to remove). Optional atomic swap using replace_dish_id."""
     with db() as c:
@@ -326,10 +340,11 @@ def add_to_cart(
             cart[dish_id] = n
         else:
             del cart[dish_id]
-        result = summary(cart, profile(c))
+        limits = active_limits(c).merge(constraints or Limits()) if cart else Limits()
+        result = summary(cart, profile(c), limits)
         c.execute(
-            "UPDATE users SET cart=?,confirmation=NULL,waiting=0 WHERE id=?",
-            (json.dumps(cart), uid.get()),
+            "UPDATE users SET cart=?,limits=?,confirmation=NULL,waiting=0 WHERE id=?",
+            (json.dumps(cart), limits.model_dump_json(), uid.get()),
         )
         return result
 
@@ -338,14 +353,14 @@ def add_to_cart(
 def view_cart() -> Cart:
     """Read your current cart."""
     with db() as c:
-        return summary(json.loads(current(c)["cart"]), profile(c))
+        return summary(json.loads(current(c)["cart"]), profile(c), active_limits(c))
 
 
 @mcp.tool()
 def preview_order() -> Preview:
     """Show the total to the user and obtain approval before placement. Above ₹2000 ask twice."""
     with db() as c:
-        cart = summary(json.loads(current(c)["cart"]), profile(c))
+        cart = summary(json.loads(current(c)["cart"]), profile(c), active_limits(c))
         if not cart.items:
             raise ValueError("Empty cart")
         key = secrets.token_urlsafe(24)
@@ -383,7 +398,7 @@ def place_order(confirmation_id: str, confirm_high_value: bool = False) -> Order
             or u["expiry"] <= time.time()
         ):
             raise ValueError("Invalid or expired confirmation. Preview again.")
-        cart = summary(json.loads(u["cart"]), profile(c))
+        cart = summary(json.loads(u["cart"]), profile(c), active_limits(c))
         if not cart.items:
             raise ValueError("Empty cart")
         if cart.total > 2000 and not (u["waiting"] and confirm_high_value):
@@ -395,7 +410,7 @@ def place_order(confirmation_id: str, confirm_high_value: bool = False) -> Order
                 (key, uid.get(), time.time(), cart.model_dump_json()),
             )
             c.execute(
-                "UPDATE users SET cart='{}',confirmation=NULL,waiting=0 WHERE id=?",
+                "UPDATE users SET cart='{}',limits='{}',confirmation=NULL,waiting=0 WHERE id=?",
                 (uid.get(),),
             )
             return Order(**cart.model_dump(), order_id=key, status="PLACED")

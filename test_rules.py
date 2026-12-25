@@ -100,6 +100,114 @@ class Rules(unittest.TestCase):
         self.assertFalse(self.c.get("/api/orders").json())
         self.assertEqual(chat(self.c, "yes", confirmation_id=key)[0]["kind"], "placed")
 
+    def test_turn_budget_and_cart_buttons(self):
+        self.fresh(budget=1000)
+        before = chat(self.c, "spicy veg under ₹300")[0]["preview"]
+        row = before["items"][0]
+        qty = 300 // row["price"] + 1
+        edit = chat(self.c, f"make it {qty}")[0]
+        self.assertEqual(edit["kind"], "clarify")
+        self.assertIn("₹300", edit["message"])
+        self.assertTrue(
+            self.tool(
+                "add_to_cart", dish_id=row["id"], quantity=qty, mode="set"
+            ).is_error
+        )
+        self.assertEqual(self.tool("view_cart").json()["total"], before["total"])
+        self.tool("add_to_cart", dish_id=row["id"], quantity=0, mode="set")
+        self.assertEqual(self.tool("view_cart").json()["budget"], 1000)
+
+    def test_two_people_one_checkout_key(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        self.tool("add_to_cart", dish_id="D0001")
+        key = self.tool("preview_order").json()["confirmation_id"]
+
+        def purchase(_):
+            c = TestClient(app, headers=dict(self.c.headers))
+            try:
+                return c.post(
+                    "/api/tools/place_order", json={"confirmation_id": key}
+                ).status_code
+            finally:
+                c.close()
+
+        with ThreadPoolExecutor(2) as pool:
+            codes = list(pool.map(purchase, range(2)))
+        self.assertEqual(sorted(codes), [200, 400])
+        self.assertEqual(len(self.c.get("/api/orders").json()), 1)
+
+    def test_browser_cookie_separation(self):
+        c = TestClient(app, headers={"x-twiggy": "web"})
+        response = c.post("/api/guest")
+        self.assertIn("httponly", response.headers["set-cookie"].lower())
+        self.assertNotIn("token", response.json())
+        self.assertEqual(c.get("/api/profile").status_code, 200)
+        self.assertEqual(c.post("/mcp").status_code, 401)
+        self.assertEqual(
+            c.post(
+                "/api/chat",
+                headers={"sec-fetch-site": "cross-site"},
+                json={"text": "yes"},
+            ).status_code,
+            403,
+        )
+        self.assertEqual(c.delete("/api/account").status_code, 200)
+        self.assertEqual(c.get("/api/profile").status_code, 401)
+
+    def test_language_limits(self):
+        from language import slots
+
+        self.assertEqual(
+            slots("veg within 30 minutes without dairy and peanuts"),
+            (1, 100000, 30, {"peanut", "dairy"}),
+        )
+        self.assertEqual(slots("do dosa 300 ke andar")[:2], (2, 300))
+
+    def test_commerce_limits(self):
+        self.fresh(diet="nonveg", budget=1500)
+        first = self.tool(
+            "add_to_cart", dish_id="D0001", constraints={"veg": True, "budget": 600}
+        )
+        self.assertEqual(first.status_code, 200)
+        self.assertTrue(self.tool("add_to_cart", dish_id="D0002").is_error)
+        self.assertTrue(
+            self.tool(
+                "add_to_cart", dish_id="D0001", constraints={"budget": 1000}
+            ).is_error
+        )
+        self.assertTrue(
+            self.tool(
+                "add_to_cart", dish_id="D0001", mode="set", constraints={"minutes": 1}
+            ).is_error
+        )
+
+    def test_rate_limit_window(self):
+        from protection import Window
+
+        w = Window()
+        self.assertTrue(w.accept("guest", 1, 0))
+        self.assertFalse(w.accept("guest", 1, 2))
+        self.assertTrue(w.accept("guest", 1, 61))
+
+    def test_profile_budget_does_not_imply_intent(self):
+        self.assertEqual(chat(self.c, "something nice")[0]["kind"], "clarify")
+        self.assertFalse(self.tool("view_cart").json()["items"])
+
+    def test_recovery_after_budget_conflict(self):
+        self.fresh(budget=1000)
+        chat(self.c, "spicy veg under ₹300")
+        result = chat(self.c, "cheaper option for 2")[0]
+        self.assertEqual(result["kind"], "preview")
+        self.assertLessEqual(result["preview"]["total"], 300)
+        self.assertEqual(result["preview"]["items"][0]["quantity"], 2)
+
+    def test_unverified_allergy(self):
+        self.assertEqual(
+            chat(self.c, "paneer without sesame")[0]["kind"], "unavailable"
+        )
+        self.assertFalse(self.tool("view_cart").json()["items"])
+
 
 if __name__ == "__main__":
     unittest.main()

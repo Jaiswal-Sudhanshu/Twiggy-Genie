@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 
 import commerce as co
 from genie import respond
+from protection import COOKIE, browser_session, enforce
 
 remote = co.mcp.streamable_http_app()
 
@@ -29,13 +30,23 @@ app = FastAPI(lifespan=lifespan)
 
 @app.middleware("http")
 async def authenticate(request: Request, next_call):
+    blocked = enforce(request)
+    if blocked is not None:
+        return blocked
     path = request.url.path
     if (
         path.startswith("/mcp")
         or path.startswith("/api/")
-        and path not in ("/api/eval/token", "/api/signup", "/api/login")
+        and path not in ("/api/eval/token", "/api/guest", "/api/signup", "/api/login")
     ):
         scheme, _, token = request.headers.get("authorization", "").partition(" ")
+        if (
+            not scheme
+            and path.startswith("/api/")
+            and request.headers.get("x-twiggy") == "web"
+        ):
+            scheme, token = "Bearer", request.cookies.get(COOKIE, "")
+        request.state.token = token
         with co.db() as c:
             row = c.execute(
                 "SELECT owner FROM sessions WHERE token=? AND expiry>?",
@@ -51,6 +62,12 @@ async def authenticate(request: Request, next_call):
     response = await next_call(request)
     response.headers["Cache-Control"] = "no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["X-Frame-Options"] = "DENY"
+    if path == "/":
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+        )
     return response
 
 
@@ -59,12 +76,26 @@ def home():
     return FileResponse("index.html")
 
 
+@app.get("/client.js")
+def script():
+    return FileResponse("client.js", media_type="text/javascript")
+
+
 @app.get("/health")
 def health():
     return {"restaurants": len(co.restaurants), "dishes": len(co.dishes)}
 
 
 def issue(c, user):
+    c.execute("DELETE FROM sessions WHERE expiry<=?", (time.time(),))
+    c.execute(
+        "DELETE FROM orders WHERE owner IN (SELECT id FROM users WHERE email IS NULL AND id NOT IN (SELECT owner FROM sessions) AND id<>?)",
+        (user,),
+    )
+    c.execute(
+        "DELETE FROM users WHERE email IS NULL AND id NOT IN (SELECT owner FROM sessions) AND id<>?",
+        (user,),
+    )
     token = secrets.token_urlsafe(32)
     c.execute(
         "INSERT INTO sessions VALUES(?,?,?)",
@@ -84,6 +115,13 @@ def fresh(p: co.Profile):
         )
 
 
+@app.post("/api/guest")
+def guest(request: Request):
+    if request.headers.get("x-twiggy") != "web":
+        raise HTTPException(403, "Web only")
+    return browser_session(request, fresh(co.Profile()))
+
+
 class Credentials(BaseModel):
     email: str = Field(min_length=4, max_length=180, pattern=r"^\S+@\S+\.\S+$")
     password: str = Field(min_length=8, max_length=128)
@@ -96,24 +134,27 @@ def hash_password(password, salt):
 
 
 @app.post("/api/signup")
-def signup(a: Credentials):
+def signup(a: Credentials, request: Request):
     salt = secrets.token_hex(16)
     encoded = salt + ":" + hash_password(a.password, salt)
     try:
         with co.db() as c:
-            return issue(
-                c,
-                c.execute(
-                    "INSERT INTO users(email,password,profile) VALUES(?,?,?)",
-                    (a.email.lower(), encoded, co.Profile().model_dump_json()),
-                ).lastrowid,
+            return browser_session(
+                request,
+                issue(
+                    c,
+                    c.execute(
+                        "INSERT INTO users(email,password,profile) VALUES(?,?,?)",
+                        (a.email.lower(), encoded, co.Profile().model_dump_json()),
+                    ).lastrowid,
+                ),
             )
     except sqlite3.IntegrityError:
         raise HTTPException(409, "Account already exists")
 
 
 @app.post("/api/login")
-def login(a: Credentials):
+def login(a: Credentials, request: Request):
     with co.db() as c:
         r = c.execute(
             "SELECT * FROM users WHERE email=?", (a.email.lower(),)
@@ -122,7 +163,7 @@ def login(a: Credentials):
     if not hmac.compare_digest(hash_password(a.password, salt), key):
         raise HTTPException(401, "Invalid credentials")
     with co.db() as c:
-        return issue(c, r["id"])
+        return browser_session(request, issue(c, r["id"]))
 
 
 @app.post("/api/logout")
@@ -130,9 +171,32 @@ def logout(request: Request):
     with co.db() as c:
         c.execute(
             "DELETE FROM sessions WHERE token=?",
-            (co.digest(request.headers["authorization"].split(" ")[1]),),
+            (co.digest(request.state.token),),
         )
-    return {"ok": True}
+    return clear_cookie()
+
+
+def clear_cookie():
+    r = JSONResponse({"ok": True})
+    r.delete_cookie(COOKIE)
+    return r
+
+
+@app.get("/api/account")
+def account():
+    with co.db() as c:
+        return {"registered": bool(co.current(c)["email"])}
+
+
+@app.delete("/api/account")
+def erase(request: Request):
+    if request.headers.get("x-twiggy") != "web" or request.headers.get("authorization"):
+        raise HTTPException(403, "Browser only")
+    with co.db() as c:
+        for table in ("orders", "sessions"):
+            c.execute(f"DELETE FROM {table} WHERE owner=?", (co.uid.get(),))
+        c.execute("DELETE FROM users WHERE id=?", (co.uid.get(),))
+    return clear_cookie()
 
 
 @app.get("/api/profile")
@@ -147,7 +211,7 @@ def update(p: co.Profile):
         raise HTTPException(422, "Supply both coordinates")
     with co.db() as c:
         c.execute(
-            "UPDATE users SET profile=?,cart='{}',confirmation=NULL,waiting=0 WHERE id=?",
+            "UPDATE users SET profile=?,cart='{}',limits='{}',confirmation=NULL,waiting=0 WHERE id=?",
             (p.model_dump_json(), co.uid.get()),
         )
     return p
@@ -209,6 +273,11 @@ async def chat(msg: Message):
                 result = await respond(msg.text, msg.confirmation_id, q.put_nowait)
             except (ToolError, ValueError) as exc:
                 result = {"kind": "error", "message": str(exc)[:220]}
+            except Exception:  # noqa: BLE001 - finish SSE without exposing internal errors
+                result = {
+                    "kind": "error",
+                    "message": "I couldn’t finish. Check your cart and order status before retrying.",
+                }
             for word in result["message"].split(" "):
                 await q.put({"delta": word + " "})
                 await asyncio.sleep(0.006)

@@ -4,6 +4,8 @@ import json
 import re
 
 import commerce as co
+from language import slots
+from policy import Limits
 from ranking import rank, vocabulary
 
 
@@ -17,59 +19,6 @@ def ask(message):
 
 def decline(message):
     return say("unavailable", message)
-
-
-def slots(s):
-    def number(pattern, default):
-        m = re.search(pattern, s)
-        return int(m[1]) if m else default
-
-    qty = number(
-        r"(?:order|get|add|make it|for|bring|^|x)\s*(\d+)\b(?!\s*(?:min|rupee|rs|rupay))",
-        1,
-    )
-    for word, n in {
-        "one": 1,
-        "two": 2,
-        "three": 3,
-        "four": 4,
-        "do": 2,
-        "ek": 1,
-        "teen": 3,
-    }.items():
-        if re.search(r"\b" + word + r"\b", s) and (
-            word != "do" or "kar do" not in s and "do you" not in s
-        ):
-            qty = n
-    cap = number(
-        r"(?:under|below|within|budget|less than|up to|max|₹)\s*(?:rs\.?|₹)?\s*(\d+)",
-        number(r"(\d+)\s*(?:ke andar|se kam)", 100000),
-    )
-    eta = number(r"(\d+)\s*(?:mins?|minutes?)\b", 999)
-    banned = set()
-    for token, alias in {
-        "peanut": "peanut",
-        "groundnut": "peanut",
-        "milk": "dairy",
-        "dairy": "dairy",
-        "gluten": "gluten",
-        "soy": "soy",
-        "egg": "egg",
-        "tree nut": "tree_nut",
-        "shellfish": "shellfish",
-    }.items():
-        if re.search(
-            r"(?:no |without |allergic to |avoid )"
-            + token
-            + r"|"
-            + token
-            + r"s?[- ]free",
-            s,
-        ):
-            banned.add(alias)
-    if re.search(r"(?:no|without|avoid) nuts", s):
-        banned.update(["peanut", "tree_nut"])
-    return qty, cap, eta, banned
 
 
 async def respond(text, confirmation, emit):
@@ -93,15 +42,19 @@ async def respond(text, confirmation, emit):
     async def preview():
         cart = await call("preview_order")
         label = ", ".join(f"{d['quantity']} × {d['name']}" for d in cart["items"])
+        first = cart["items"][0]
+        restaurant = co.restaurants[first["restaurant_id"]]["name"]
         return say(
             "preview",
             f"{label} · ₹{cart['total']} · {cart['eta_minutes']} min. Place this order?",
             preview=cart,
+            evidence=f"{restaurant} · ₹{cart['budget'] - cart['total']} below limit · Checked against your diet and listed allergens",
         )
 
     with co.db() as c:
         p = co.profile(c)
         u = co.current(c)
+        previous = co.active_limits(c)
         last = c.execute(
             "SELECT * FROM orders WHERE owner=? ORDER BY created DESC LIMIT 1",
             (co.uid.get(),),
@@ -166,11 +119,28 @@ async def respond(text, confirmation, emit):
         "show cart",
         "cart",
         "preview order",
+        "review cart",
     ):
         return (
             await preview()
             if lines
             else ask("Your cart is empty. What would you like?")
+        )
+    qty, cap, eta, banned = slots(s)
+    explicit_budget = cap < 100000
+    limits = previous.merge(
+        Limits(
+            budget=min(cap, p.budget),
+            minutes=eta,
+            avoid=banned,
+            veg=bool(re.search(r"\b(veg|vegetarian|shakahari|jain)\b", s)),
+            jain="jain" in s,
+        )
+    )
+    cap, eta, banned = limits.budget, limits.minutes, limits.avoid
+    if re.search(r"\b(vegan|keto|halal|kosher|sesame|mustard|celery)\b", s):
+        return decline(
+            "The catalogue cannot verify that restriction. I haven’t added anything."
         )
     if "usual" in s or "reorder" in s:
         if lines:
@@ -182,10 +152,15 @@ async def respond(text, confirmation, emit):
             return ask(
                 "Your previous order had multiple items. Which dish should I repeat?"
             )
-        await call("add_to_cart", dish_id=old[0]["id"], quantity=old[0]["quantity"])
+        await call(
+            "add_to_cart",
+            dish_id=old[0]["id"],
+            quantity=old[0]["quantity"],
+            constraints=limits.model_dump(mode="json"),
+        )
         return await preview()
-    qty, cap, eta, banned = slots(s)
-    swap = bool(re.search(r"\b(swap|replace|milder)\b|less spicy", s))
+    cheaper = re.fullmatch(r"cheaper option for (\d+)", s)
+    swap = bool(cheaper) or bool(re.search(r"\b(swap|replace|milder)\b|less spicy", s))
     edit = bool(re.search(r"make (it|that)|change quantity|^remove|^double", s))
     if swap or edit:
         selected = (
@@ -207,21 +182,36 @@ async def respond(text, confirmation, emit):
                 qty = old["quantity"] * 2
             elif not re.search(r"\d|one|two|three|four|ek|teen", s):
                 return ask("What quantity would you like?")
-            if cart["total"] + (qty - old["quantity"]) * old["price"] > p.budget:
-                return decline("That quantity exceeds your saved budget.")
+            total = cart["total"] + (qty - old["quantity"]) * old["price"]
+            if total > cap:
+                return say(
+                    "clarify",
+                    f"That would cost ₹{total}, above your ₹{cap} limit. I kept your cart unchanged. What would you like to change?",
+                    actions=[f"Cheaper option for {qty}", "Review cart"]
+                    if len(lines) == 1
+                    else ["Review cart"],
+                )
             changed = await call(
-                "add_to_cart", dish_id=old["id"], quantity=qty, mode="set"
+                "add_to_cart",
+                dish_id=old["id"],
+                quantity=qty,
+                mode="set",
+                constraints=limits.model_dump(mode="json"),
             )
             return (
                 await preview()
                 if changed["items"]
                 else say("empty", "Your cart is empty.")
             )
-        qty = old["quantity"]
+        qty = int(cheaper[1]) if cheaper else old["quantity"]
         s = (
-            re.split(r" for | with ", s)[-1]
-            if " for " in s or " with " in s
-            else "less spicy"
+            "affordable"
+            if cheaper
+            else (
+                re.split(r" for | with ", s)[-1]
+                if " for " in s or " with " in s
+                else "less spicy"
+            )
         )
     if qty < 1 or qty > 100:
         return ask("How many portions, from 1 to 100?")
@@ -272,6 +262,8 @@ async def respond(text, confirmation, emit):
     terms = words & (vocabulary - {"veg", "butter", "masala", "dum", "egg"})
     if "egg" in words and "egg" not in banned:
         terms.add("egg")
+    if re.search(r"\b(don't|do not|never) (add|order|buy|place)", s):
+        return decline("I left your cart unchanged.")
     if "peanut" in banned:
         terms.discard("peanut")
     if "no chicken" in s:
@@ -298,7 +290,7 @@ async def respond(text, confirmation, emit):
         or spicy
         or mild
         or swap
-        or cap < 100000
+        or explicit_budget
         or re.search("dinner|breakfast|lunch|khana|nonveg", s)
     ):
         return ask("What dish or cuisine would you like?")
@@ -308,7 +300,7 @@ async def respond(text, confirmation, emit):
         veg=veg,
         max_price=remaining // qty,
         max_eta=eta,
-        query="",
+        include_matches=True,
     )
     options = []
     alternatives = []
@@ -321,14 +313,19 @@ async def respond(text, confirmation, emit):
             and r["id"] != lines[0]["restaurant_id"]
         ):
             continue
-        for d in (await call("get_menu", restaurant_id=r["id"]))["dishes"]:
+        for d in r["matches"]:
             if (
                 d["price"] * qty > remaining
                 or d["eta_minutes"] > eta
                 or banned.intersection(d["allergens"])
             ):
                 continue
-            if veg and d["veg_type"] != "veg" or "jain" in s and not d["jain_friendly"]:
+            if (
+                limits.veg
+                and d["veg_type"] != "veg"
+                or limits.jain
+                and not d["jain_friendly"]
+            ):
                 continue
             if "nonveg" in s and d["veg_type"] != "nonveg":
                 continue
@@ -366,10 +363,16 @@ async def respond(text, confirmation, emit):
             "suggestion",
             f"{best['name']} costs ₹{best['price']} and takes {best['eta_minutes']} minutes. Say “order {best['name']}” to add it.",
         )
+    checked = await call("get_menu", restaurant_id=best["restaurant_id"])
+    if not checked["is_open"] or not any(
+        d["id"] == best["id"] for d in checked["dishes"]
+    ):
+        return decline("This menu has changed. Please search again.")
     await call(
         "add_to_cart",
         dish_id=best["id"],
         quantity=qty,
+        constraints=limits.model_dump(mode="json"),
         replace_dish_id=old["id"] if swap else None,
     )
     return await preview()

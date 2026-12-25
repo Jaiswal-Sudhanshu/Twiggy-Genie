@@ -19,10 +19,22 @@ Users hold an optional email and salted scrypt hash, profile JSON, cart quantiti
 ## Decisions worth demonstrating
 
 1. A request-scoped identity comes from the bearer token. Search and menu calls restrict candidates to the user's city and diet. ETA adds preparation to estimated straight-line travel at 24 km/h. Coordinates override city centres. Address text is a label without geocoding.
-2. Genie extracts slots and asks a question if the referent or dish is ambiguous. The ranker scores eligible dishes using TF-IDF cosine similarity, rating, price, ETA and a small meal-time adjustment in India time. It cannot authorize checkout. Search may inspect many menus. Batching is a future optimization.
+2. Genie extracts slots and asks a question if the referent or dish is ambiguous. The ranker scores eligible dishes using TF-IDF cosine similarity, rating, price, ETA and a small meal-time adjustment in India time. It cannot authorize checkout. Search now batches matching dishes and the agent rechecks one menu.
 3. Preview issues a random confirmation for five minutes. The database transaction checks owner, expiry, current item eligibility and budget. Edits, replacement previews and profile updates invalidate the old key. Placement consumes the key atomically with order creation. A second approval adds friction above ₹2,000. External clients must collect actual human consent themselves.
 4. The simulator derives status from elapsed time in 15-second steps. SSE publishes state changes. SQLite serializes writes, simplifying races at the cost of throughput. One persistent instance is appropriate for this demo.
 
 ## Walkthrough exercise
 
 Reproduce case 15, inspect the empty cart, and explain why the alternative never gets added automatically. Then try D0001 with a ₹5,000 budget, preview, change quantity, and replay the first ID. Inspect the rejection before getting a new preview. Show how the same checks apply in both chat and the remote SDK client.
+
+## Cart policy and trust boundaries
+
+The language module extracts quantities, delivery windows and exclusions. The values in policy.Limits merge by taking minimum price and time bounds and the union of exclusions. The server stores these limits with the cart and rechecks them under the same transaction on edits, previews and placement. Emptying the cart, updating the profile or placing an order resets the limits. A failed change does not write a different cart. The search tool optionally returns eligible dishes in a single response. Genie rechecks the selected menu before mutating the cart.
+
+Web requests now use an HttpOnly SameSite Strict cookie, a custom request header and same-origin fetch checks. MCP always needs a bearer token. A bounded in-process sliding window throttles high-volume callers. It is per observed network peer, so shared proxies can share quotas. This is a single-worker demo. Session expiry is checked on access, and later session creation removes expired guest records. Deleting demo data from the UI removes the account, sessions and orders from the application database. Infrastructure logs are separate.
+
+The live instance uses ephemeral storage. A fresh page load after a reset can start a new guest session. No local database file is bundled into the image. For a durable deployment use a persistent volume for one replica or a managed database and a separate migration before scaling.
+
+## Failure to demonstrate
+
+Set a ₹1,000 profile budget and request “spicy veg under ₹300”. Previously “make it two” checked only the profile. The ₹286 example could reach ₹572. Now the cart retains ₹300 and the assistant offers a cheaper pair. The edit never places an order. Try the plus button as a separate test. Tests also cover stale previews, double approval, duplicate placement and profile restrictions.

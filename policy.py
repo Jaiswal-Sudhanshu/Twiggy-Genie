@@ -1,0 +1,35 @@
+"""Constraints can only tighten within a cart. An empty cart starts a new intent."""
+
+from pydantic import BaseModel, Field
+
+
+class Limits(BaseModel):
+    budget: int = Field(default=100000, ge=0, le=100000)
+    minutes: int = Field(default=999, ge=0)
+    avoid: frozenset[str] = frozenset()
+    veg: bool = False
+    jain: bool = False
+
+    def merge(self, other):
+        return Limits(
+            budget=min(self.budget, other.budget),
+            minutes=min(self.minutes, other.minutes),
+            avoid=self.avoid | other.avoid,
+            veg=self.veg or other.veg,
+            jain=self.jain or other.jain,
+        )
+
+    def validate_line(self, d):
+        if self.avoid.intersection(d.allergens):
+            raise ValueError(
+                "Conflicts with an allergen excluded in this conversation."
+            )
+        if (
+            (self.veg or self.jain)
+            and d.veg_type != "veg"
+            or self.jain
+            and not d.jain_friendly
+        ):
+            raise ValueError("Conflicts with the requested diet.")
+        if d.eta_minutes > self.minutes:
+            raise ValueError("Outside your delivery time limit.")
