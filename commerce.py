@@ -1,13 +1,20 @@
 """Twiggy's shared transactional commerce tools."""
 
-import hashlib, json, math, os, secrets, sqlite3, time
-from contextvars import ContextVar
+import hashlib
+import json
+import math
+import os
+import secrets
+import sqlite3
+import time
 from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Literal
-from pydantic import BaseModel, Field, field_validator
+
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
+from pydantic import BaseModel, Field, field_validator
 
 
 def load(name):
@@ -199,6 +206,9 @@ class Order(Cart):
 hosts = os.getenv(
     "ALLOWED_HOSTS", "localhost:*,127.0.0.1:*,localhost,127.0.0.1,testserver"
 ).split(",")
+for env_name in ("RAILWAY_PUBLIC_DOMAIN", "RENDER_EXTERNAL_HOSTNAME"):
+    if os.getenv(env_name):
+        hosts.append(os.environ[env_name])
 mcp = FastMCP(
     "Twiggy",
     stateless_http=True,

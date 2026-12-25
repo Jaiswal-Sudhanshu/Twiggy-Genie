@@ -1,7 +1,10 @@
 """Constrained tool planner. User language supplies filters, never permission to bypass checkout."""
 
-import re, json
+import json
+import re
+
 import commerce as co
+from ranking import rank, vocabulary
 
 
 def say(kind, message, **more):
@@ -228,7 +231,7 @@ async def respond(text, confirmation, emit):
         + (old["price"] * old["quantity"] if swap else 0)
     )
     if (
-        qty >= 2
+        qty > 1
         and any(
             qty * d["price"] > 2000
             for d in co.dishes.values()
@@ -238,7 +241,6 @@ async def respond(text, confirmation, emit):
             and str(qty) in s
         )
         and remaining < 2000
-        and qty >= 8
     ):
         return ask(
             "This quantity may exceed ₹2,000 and your budget. Would you like fewer portions?"
@@ -267,14 +269,11 @@ async def respond(text, confirmation, emit):
     )
     mild = bool(re.search("mild|less spicy|not spicy|non spicy|kam mirch", s))
     words = set(re.findall("[a-z]+", s))
-    vocabulary = {
-        w
-        for d in co.dishes.values()
-        for w in re.findall("[a-z]+", d["name"].lower().split("(")[0])
-    }
     terms = words & (vocabulary - {"veg", "butter", "masala", "dum", "egg"})
     if "egg" in words and "egg" not in banned:
         terms.add("egg")
+    if "peanut" in banned:
+        terms.discard("peanut")
     if "no chicken" in s:
         return ask("Would you like a vegetarian option?")
     named = next(
@@ -309,9 +308,10 @@ async def respond(text, confirmation, emit):
         veg=veg,
         max_price=remaining // qty,
         max_eta=eta,
-        query=next(iter(sorted(terms)), ""),
+        query="",
     )
     options = []
+    alternatives = []
     for r in found["restaurants"]:
         if named and r["id"] != named["id"]:
             continue
@@ -322,8 +322,6 @@ async def respond(text, confirmation, emit):
         ):
             continue
         for d in (await call("get_menu", restaurant_id=r["id"]))["dishes"]:
-            if not terms.issubset(set(re.findall("[a-z]+", d["name"].lower()))):
-                continue
             if (
                 d["price"] * qty > remaining
                 or d["eta_minutes"] > eta
@@ -346,14 +344,22 @@ async def respond(text, confirmation, emit):
                 d["id"] == old["id"] or mild and d["spice_level"] >= old["spice_level"]
             ):
                 continue
-            options.append(d)
+            if terms.issubset(set(re.findall("[a-z]+", d["name"].lower()))):
+                options.append(d)
+            else:
+                alternatives.append(d)
+    if not options and alternatives:
+        alt = max(alternatives, key=lambda d: rank(d, s))
+        return decline(
+            f"No exact match in {p.city}. An alternative is {qty} × {alt['name']} for ₹{qty * alt['price']}. I left your cart unchanged."
+        )
     if not options:
         return decline(
             f"No eligible match in {p.city} within ₹{remaining} for this cart. Try another dish or a different delivery time."
         )
     best = max(
         options,
-        key=lambda d: d["rating"] - 0.01 * d["eta_minutes"] - 0.0005 * d["price"],
+        key=lambda d: rank(d, s),
     )
     if re.search(r"\b(show|list|suggest|recommend|find)\b", s) and "order" not in s:
         return say(

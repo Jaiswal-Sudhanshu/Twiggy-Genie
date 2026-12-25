@@ -1,8 +1,17 @@
-import asyncio, hashlib, hmac, json, secrets, sqlite3, time
+import asyncio
+import hashlib
+import hmac
+import json
+import secrets
+import sqlite3
+import time
 from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse, FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from mcp.server.fastmcp.exceptions import ToolError
 from pydantic import BaseModel, Field
+
 import commerce as co
 from genie import respond
 
@@ -148,7 +157,7 @@ def update(p: co.Profile):
 async def tool(name: str, args: dict):
     try:
         return (await co.mcp.call_tool(name, args))[1]
-    except Exception as e:
+    except (ToolError, ValueError) as e:
         raise HTTPException(400, str(e)[:300])
 
 
@@ -198,7 +207,7 @@ async def chat(msg: Message):
         async def work():
             try:
                 result = await respond(msg.text, msg.confirmation_id, q.put_nowait)
-            except Exception as exc:
+            except (ToolError, ValueError) as exc:
                 result = {"kind": "error", "message": str(exc)[:220]}
             for word in result["message"].split(" "):
                 await q.put({"delta": word + " "})

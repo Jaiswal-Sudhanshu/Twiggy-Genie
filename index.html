@@ -430,10 +430,10 @@
           </svg>
         </div>
         <div class="choices">
-          <button>Spicy veg under ₹300 <b>↗</b></button
-          ><button>Something mild for lunch <b>↗</b></button
-          ><button>₹250 ke andar kuch teekha <b>↗</b></button
-          ><button>Order my usual <b>↗</b></button>
+          <button>Spicy veg under ₹300 <b>→</b></button
+          ><button>Something mild for lunch <b>→</b></button
+          ><button>₹250 ke andar kuch teekha <b>→</b></button
+          ><button>Order my usual <b>→</b></button>
         </div>
         <div id="messages" aria-live="polite"></div>
       </div>
@@ -764,7 +764,7 @@
         sessionStorage.token = (await api("eval/token", {})).token;
       const p = await api("profile");
       $("login").textContent = sessionStorage.account ? "Sign out" : "Sign in";
-      $("profileBtn").textContent = "⌖ " + p.city + " ▾";
+      $("profileBtn").textContent = "" + p.city + " ▾";
       $("prefs").textContent = p.city + " · " + p.diet + " · ₹" + p.budget;
       $("avoid").textContent = p.allergens.length
         ? "Avoiding " + p.allergens.join(", ")
