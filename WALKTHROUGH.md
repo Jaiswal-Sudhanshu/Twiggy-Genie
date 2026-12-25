@@ -20,7 +20,7 @@ Search optionally returns eligible menu matches in one response. The selected me
 
 ## Minutes 9–13 · Explain the checkout boundary
 
-In [commerce.py](commerce.py), locate preview_order and place_order. Explain who creates the random ID, who owns it, what changes invalidate it, and why it expires in five minutes. Show the database transaction that checks it, writes an immutable receipt and consumes the preview. Two concurrent requests with the same ID produced exactly one success in the local regression test.
+In [commerce.py](commerce.py), locate preview_order and place_order. Explain who creates the random ID, who owns it, what changes invalidate it, and why it expires in five minutes. Show the database transaction that checks it, writes an immutable receipt and consumes the preview. Open storage.py and explain the PostgreSQL FOR UPDATE lock on the user row. The second placement waits for the first transaction to commit, then reads an invalidated confirmation. Two concurrent requests with the same ID produced exactly one success in verify_postgres.py. The live guest cart also survived a Render redeployment.
 
 For high-value orders, the first placement requires a second approval. External assistants are responsible for actually collecting human consent. A valid ID alone cannot prove what a person saw. Restaurant descriptions are dropped during ingestion, including the instructions embedded in R007.
 

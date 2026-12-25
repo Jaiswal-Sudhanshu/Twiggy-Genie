@@ -72,11 +72,13 @@ The last three commands require a running server and accept an optional base URL
 
 ### Current public run · 25 December 2026
 
-[Walkthrough guide](WALKTHROUGH.md) · [Per-case public results](public-v3.json) · [Cart policy](policy.py)
+[Walkthrough guide](WALKTHROUGH.md) · [Per-case public results](public-postgres.json) · [Cart policy](policy.py)
 
-The deployed build passed 36 of 40 official sample first turns, with zero measured constraint violations, a mean of 3.075 tool calls, 534.025 ms mean chat latency and $0 external model cost. The run used three concurrent clients through a proxy after warm-up. The eight-tool remote SDK check, 24 local tests and both browser widths (390 and 1366 pixels) passed. These results do not cover hidden tasks.
+The deployed build passed 36 of 40 official sample first turns, with zero measured constraint violations, a mean of 3.075 tool calls, 581.8 ms mean chat latency and $0 external model cost. The run used three concurrent clients through a proxy after warm-up. The remote SDK exercised all eight tools successfully. All 24 local SQLite tests passed. Both browser widths (390 and 1366 pixels) passed before the database cutover. These results do not cover hidden tasks.
 
-[The live regression suite](regression.py) verified that a newly declared dairy restriction removes paneer, invalidates its old confirmation and blocks direct re-addition. Unmatched pizza edits left the original dish alone. When two portions would exceed ₹300, an explicit cheaper-pair request returned two Pav Bhaji portions for ₹228 with spice 4/5. The previous build returned a milder pair. The public UI test used guest profiles through a proxy with Chromium certificate checks disabled for the proxy. HTTP and MCP tests used certificate verification.
+[The live regression suite](regression.py) verified that a newly declared dairy restriction removes paneer, invalidates its old confirmation and blocks direct re-addition. Unmatched pizza edits left the original dish alone. When two portions would exceed ₹300, an explicit cheaper-pair request returned two Pav Bhaji portions for ₹228 with spice 4/5. The previous build returned a milder pair. The earlier public UI test used guest profiles through a proxy with Chromium certificate checks disabled for the proxy. HTTP and MCP tests used certificate verification.
+
+On 25 December a guest added D0001 and retained the same session, cart and ₹710 budget through a second Render deployment. The test profile was deleted using the web session flow. A separate local PostgreSQL restart test preserved an outstanding preview. Two concurrent placement attempts produced one order and one rejection. See [verify_postgres.py](verify_postgres.py).
 
 A separate local concurrency smoke check used eight workers to create 16 profiles and verify 64 cart budget reads. This is a small isolation check. It does not establish production capacity. [The CI workflow](.github/workflows/quality.yml) defines checks for pushes and pull requests including pip-audit. The measurements here come from independent test runs.
 
