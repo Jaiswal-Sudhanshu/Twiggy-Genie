@@ -1,0 +1,38 @@
+name: Twiggy checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt playwright
+      - run: python -m playwright install --with-deps chromium
+      - run: python -m unittest -v
+      - name: Check MCP, conversations, UI and official cases
+        run: |
+          python -m uvicorn app:app &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl --fail --retry 10 --retry-connrefused http://127.0.0.1:8000/health
+          python verify.py
+          python regression.py
+          python browser_test.py http://127.0.0.1:8000
+          python evaluate.py
+          python - <<'PY'
+          import json
+          rows = json.load(open("results.json"))
+          assert len(rows) == 40 and sum(row["success"] for row in rows) >= 36
+          assert not any(row["violation"] for row in rows)
+          PY
+      - name: Check dependency advisories
+        run: |
+          pip install pip-audit
+          pip-audit -r requirements.txt
