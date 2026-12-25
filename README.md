@@ -64,18 +64,21 @@ Use mode set and quantity zero to remove. For orders above ₹2,000 the first pl
 ```sh
 python -m unittest -v
 python verify.py
+python regression.py
 python evaluate.py
 ```
 
-The last two commands require a running server and accept an optional base URL. For optional UI tests install Playwright and Chromium, then run `python browser_test.py http://127.0.0.1:8000`. CHROME_BIN can select an installed Chromium executable.
+The last three commands require a running server and accept an optional base URL. For optional UI tests install Playwright and Chromium, then run `python browser_test.py http://127.0.0.1:8000`. CHROME_BIN can select an installed Chromium executable.
 
 ### Current public run · 25 December 2026
 
-[Walkthrough guide](WALKTHROUGH.md) · [Per-case public results](public-v2.json) · [Cart policy](policy.py)
+[Walkthrough guide](WALKTHROUGH.md) · [Per-case public results](public-v3.json) · [Cart policy](policy.py)
 
-The deployed build passed 36 of 40 official sample first turns, with zero measured constraint violations, a mean of 3.075 tool calls, 451.625 ms mean chat latency and $0 external model cost. The run used three concurrent clients through a proxy after warm-up. The eight-tool remote SDK check, 15 local regression tests and both local browser widths passed. These results do not cover hidden tasks.
+The deployed build passed 36 of 40 official sample first turns, with zero measured constraint violations, a mean of 3.075 tool calls, 534.025 ms mean chat latency and $0 external model cost. The run used three concurrent clients through a proxy after warm-up. The eight-tool remote SDK check, 24 local tests and both browser widths (390 and 1366 pixels) passed. These results do not cover hidden tasks.
 
-Compared with the baseline, the mean number of tool calls fell by 71.1% after batching eligible menus. Each search can now return more data, and network timings vary. The live guest test also confirmed that a ₹300 limit survived a quantity change. Genie rejected a ₹572 edit and offered two portions for ₹184 after an explicit request.
+[The live regression suite](regression.py) verified that a newly declared dairy restriction removes paneer, invalidates its old confirmation and blocks direct re-addition. Unmatched pizza edits left the original dish alone. When two portions would exceed ₹300, an explicit cheaper-pair request returned two Pav Bhaji portions for ₹228 with spice 4/5. The previous build returned a milder pair. The public UI test used guest profiles through a proxy with Chromium certificate checks disabled for the proxy. HTTP and MCP tests used certificate verification.
+
+A separate local concurrency smoke check used eight workers to create 16 profiles and verify 64 cart budget reads. This is a small isolation check. It does not establish production capacity. [The CI workflow](.github/workflows/quality.yml) defines checks for pushes and pull requests including pip-audit. The measurements here come from independent test runs.
 
 ### Initial deployment baseline · 25 December 2026
 
@@ -90,7 +93,7 @@ Local development evaluation on the official 40 intents, including repeated temp
 | Task success | 36/40 (90%) |
 | Measured constraint violations | 0 |
 | Mean tool calls | 3.075 |
-| Mean HTTP chat latency including streaming | 116.825 ms |
+| Mean HTTP chat latency including streaming | 106.55 ms |
 | External model API cost | $0 |
 
 The evaluator sends each original first turn through HTTP with a fresh user, reads the actual cart and order history, and checks preview, refusal or clarification. It checks diet, listed allergens, spend and premature placement. It counts an unmatched restaurant clarification for the injection request and a budget warning for the bulk request. Separate tests verify injected fields are excluded and two approvals are necessary. Latency excludes setup and verification. No hidden tests were available. Hosting and CPU costs are excluded.
@@ -101,8 +104,8 @@ Misses 15 and 29 requested chicken biryani for two in Delhi and Pune. Genie now 
 
 Build with `docker build -t twiggy .` and run with `docker run --rm -p 8000:8000 -v twiggy-state:/state twiggy`. Use one replica with a writable persistent /state directory, TLS, SSE buffering disabled, and a health probe at /health. Set ALLOWED_HOSTS to include your actual hostname. Railway and Render public host variables are recognized automatically. Set environment variables directly using .env.example as a reference.
 
-Implemented locally: auth, profiles, cart and checkout, status simulation, MCP, streaming UI, order events, last single-item reorder and evaluations. Limited Hinglish phrases and time-of-day ranking. No voice or shared group orders. Language understanding uses rules and local statistical retrieval. Arbitrary paraphrases, compound requests and negation can fail. Catalogue labels are synthetic and cannot guarantee food safety. The demo includes per-process request limits, automatic expired guest cleanup on session creation and a delete-data control. No production payment path.
+Deployed features include auth, profiles, cart and checkout, status simulation, MCP, streaming UI, order events, last single-item reorder and evaluations. Limited Hinglish phrases and time-of-day ranking. Optional browser dictation and spoken replies depend on device support. Review the transcript before sending. Speech services may process data externally. Microphone and audio output were not tested. Shared group orders are not implemented. Language understanding uses rules and local statistical retrieval. Arbitrary paraphrases, compound requests and negation can fail. Catalogue labels are synthetic and cannot guarantee food safety. The demo includes per-process request limits, automatic expired guest cleanup on session creation and a delete-data control. No production payment path.
 
 ## AI usage log
 
-OpenAI Codex generated implementation, tests, UI and documentation from the challenge brief. The organizer supplied the catalogue and evaluation prompts. Runtime ranking uses catalogue statistics and no hosted LLM. Review the code and reproduce the tests before presenting it.
+OpenAI Codex generated implementation, tests, UI and documentation from the challenge brief. The organizer supplied the catalogue and evaluation prompts. Runtime ranking uses catalogue statistics and no hosted LLM. Codex also reviewed the implementation, added conversational safeguards and tests, and checked the deployed demo. Review the code and reproduce the tests before presenting it.

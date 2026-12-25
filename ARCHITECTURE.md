@@ -29,7 +29,7 @@ Reproduce case 15, inspect the empty cart, and explain why the alternative never
 
 ## Cart policy and trust boundaries
 
-The language module extracts quantities, delivery windows and exclusions. The values in policy.Limits merge by taking minimum price and time bounds and the union of exclusions. The server stores these limits with the cart and rechecks them under the same transaction on edits, previews and placement. Emptying the cart, updating the profile or placing an order resets the limits. A failed change does not write a different cart. The search tool optionally returns eligible dishes in a single response. Genie rechecks the selected menu before mutating the cart.
+The language module extracts quantities, delivery windows and exclusions. The values in policy.Limits merge by taking minimum price and time bounds and the union of exclusions. The server stores these limits with the cart and rechecks them under the same transaction on edits, previews and placement. Emptying or placing a cart clears its spend and time bounds. Diet and allergy exclusions survive both events. Saving the profile resets the cart and conversation restrictions. A failed change does not write a different cart. The search tool optionally returns eligible dishes in a single response. Genie rechecks the selected menu before mutating the cart.
 
 Web requests now use an HttpOnly SameSite Strict cookie, a custom request header and same-origin fetch checks. MCP always needs a bearer token. A bounded in-process sliding window throttles high-volume callers. It is per observed network peer, so shared proxies can share quotas. This is a single-worker demo. Session expiry is checked on access, and later session creation removes expired guest records. Deleting demo data from the UI removes the account, sessions and orders from the application database. Infrastructure logs are separate.
 
@@ -38,3 +38,12 @@ The live instance uses ephemeral storage. A fresh page load after a reset can st
 ## Failure to demonstrate
 
 Set a ₹1,000 profile budget and request “spicy veg under ₹300”. Previously “make it two” checked only the profile. The ₹286 example could reach ₹572. Now the cart retains ₹300 and the assistant offers a cheaper pair. The edit never places an order. Try the plus button as a separate test. Tests also cover stale previews, double approval, duplicate placement and profile restrictions.
+
+
+## Conversation safety
+
+[allergies.py](allergies.py) maps common declarations to catalogue labels. Where explicit ingredient names conflict with incomplete labels, the stricter exclusion wins. An unrecognised medical restriction can pause checkout. These are limited rules for synthetic data and can miss unfamiliar phrases, especially mixed restrictions. They do not establish real food safety.
+
+Before routing an intent, apply_restrictions merges new safety limits, removes conflicting lines and cancels stale approval inside one database transaction. [edits.py](edits.py) checks the source dish before a replacement is ranked. A cheaper pair preserves the requested hot or mild range. [regression.py](regression.py) exercises these paths over HTTP including attempts to reuse a previous preview.
+
+The readiness endpoint reads the user table and returns HTTP 503 on database errors. The UI also supports optional browser speech services. Dictation requires explicit activation and leaves text in the composer for review. Audio handling depends on the browser provider.

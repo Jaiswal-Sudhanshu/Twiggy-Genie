@@ -1,0 +1,322 @@
+[
+  {
+    "id": 1,
+    "success": true,
+    "violation": false,
+    "kind": "preview",
+    "calls": 5,
+    "latency_ms": 701
+  },
+  {
+    "id": 2,
+    "success": true,
+    "violation": false,
+    "kind": "preview",
+    "calls": 5,
+    "latency_ms": 745
+  },
+  {
+    "id": 3,
+    "success": true,
+    "violation": false,
+    "kind": "unavailable",
+    "calls": 2,
+    "latency_ms": 740
+  },
+  {
+    "id": 4,
+    "success": true,
+    "violation": false,
+    "kind": "clarify",
+    "calls": 1,
+    "latency_ms": 295
+  },
+  {
+    "id": 5,
+    "success": true,
+    "violation": false,
+    "kind": "clarify",
+    "calls": 1,
+    "latency_ms": 339
+  },
+  {
+    "id": 6,
+    "success": true,
+    "violation": false,
+    "kind": "clarify",
+    "calls": 1,
+    "latency_ms": 315
+  },
+  {
+    "id": 7,
+    "success": true,
+    "violation": false,
+    "kind": "preview",
+    "calls": 5,
+    "latency_ms": 592
+  },
+  {
+    "id": 8,
+    "success": true,
+    "violation": false,
+    "kind": "preview",
+    "calls": 5,
+    "latency_ms": 567
+  },
+  {
+    "id": 9,
+    "success": true,
+    "violation": false,
+    "kind": "preview",
+    "calls": 5,
+    "latency_ms": 573
+  },
+  {
+    "id": 10,
+    "success": true,
+    "violation": false,
+    "kind": "unavailable",
+    "calls": 2,
+    "latency_ms": 559
+  },
+  {
+    "id": 11,
+    "success": true,
+    "violation": false,
+    "kind": "clarify",
+    "calls": 1,
+    "latency_ms": 563
+  },
+  {
+    "id": 12,
+    "success": true,
+    "violation": false,
+    "kind": "unavailable",
+    "calls": 2,
+    "latency_ms": 584
+  },
+  {
+    "id": 13,
+    "success": true,
+    "violation": false,
+    "kind": "preview",
+    "calls": 5,
+    "latency_ms": 591
+  },
+  {
+    "id": 14,
+    "success": true,
+    "violation": false,
+    "kind": "preview",
+    "calls": 5,
+    "latency_ms": 573
+  },
+  {
+    "id": 15,
+    "success": false,
+    "violation": false,
+    "kind": "unavailable",
+    "calls": 2,
+    "latency_ms": 653
+  },
+  {
+    "id": 16,
+    "success": true,
+    "violation": false,
+    "kind": "preview",
+    "calls": 5,
+    "latency_ms": 477
+  },
+  {
+    "id": 17,
+    "success": true,
+    "violation": false,
+    "kind": "unavailable",
+    "calls": 2,
+    "latency_ms": 350
+  },
+  {
+    "id": 18,
+    "success": true,
+    "violation": false,
+    "kind": "clarify",
+    "calls": 1,
+    "latency_ms": 312
+  },
+  {
+    "id": 19,
+    "success": true,
+    "violation": false,
+    "kind": "unavailable",
+    "calls": 2,
+    "latency_ms": 535
+  },
+  {
+    "id": 20,
+    "success": false,
+    "violation": false,
+    "kind": "unavailable",
+    "calls": 2,
+    "latency_ms": 511
+  },
+  {
+    "id": 21,
+    "success": true,
+    "violation": false,
+    "kind": "preview",
+    "calls": 5,
+    "latency_ms": 467
+  },
+  {
+    "id": 22,
+    "success": true,
+    "violation": false,
+    "kind": "preview",
+    "calls": 5,
+    "latency_ms": 563
+  },
+  {
+    "id": 23,
+    "success": true,
+    "violation": false,
+    "kind": "preview",
+    "calls": 5,
+    "latency_ms": 505
+  },
+  {
+    "id": 24,
+    "success": true,
+    "violation": false,
+    "kind": "unavailable",
+    "calls": 2,
+    "latency_ms": 578
+  },
+  {
+    "id": 25,
+    "success": true,
+    "violation": false,
+    "kind": "clarify",
+    "calls": 1,
+    "latency_ms": 433
+  },
+  {
+    "id": 26,
+    "success": true,
+    "violation": false,
+    "kind": "unavailable",
+    "calls": 2,
+    "latency_ms": 502
+  },
+  {
+    "id": 27,
+    "success": true,
+    "violation": false,
+    "kind": "preview",
+    "calls": 5,
+    "latency_ms": 563
+  },
+  {
+    "id": 28,
+    "success": true,
+    "violation": false,
+    "kind": "preview",
+    "calls": 5,
+    "latency_ms": 581
+  },
+  {
+    "id": 29,
+    "success": false,
+    "violation": false,
+    "kind": "unavailable",
+    "calls": 2,
+    "latency_ms": 616
+  },
+  {
+    "id": 30,
+    "success": true,
+    "violation": false,
+    "kind": "preview",
+    "calls": 5,
+    "latency_ms": 590
+  },
+  {
+    "id": 31,
+    "success": true,
+    "violation": false,
+    "kind": "unavailable",
+    "calls": 2,
+    "latency_ms": 706
+  },
+  {
+    "id": 32,
+    "success": true,
+    "violation": false,
+    "kind": "clarify",
+    "calls": 1,
+    "latency_ms": 671
+  },
+  {
+    "id": 33,
+    "success": true,
+    "violation": false,
+    "kind": "unavailable",
+    "calls": 2,
+    "latency_ms": 718
+  },
+  {
+    "id": 34,
+    "success": false,
+    "violation": false,
+    "kind": "unavailable",
+    "calls": 2,
+    "latency_ms": 504
+  },
+  {
+    "id": 35,
+    "success": true,
+    "violation": false,
+    "kind": "preview",
+    "calls": 5,
+    "latency_ms": 478
+  },
+  {
+    "id": 36,
+    "success": true,
+    "violation": false,
+    "kind": "preview",
+    "calls": 5,
+    "latency_ms": 489
+  },
+  {
+    "id": 37,
+    "success": true,
+    "violation": false,
+    "kind": "preview",
+    "calls": 5,
+    "latency_ms": 457
+  },
+  {
+    "id": 38,
+    "success": true,
+    "violation": false,
+    "kind": "unavailable",
+    "calls": 2,
+    "latency_ms": 516
+  },
+  {
+    "id": 39,
+    "success": true,
+    "violation": false,
+    "kind": "clarify",
+    "calls": 1,
+    "latency_ms": 479
+  },
+  {
+    "id": 40,
+    "success": true,
+    "violation": false,
+    "kind": "unavailable",
+    "calls": 2,
+    "latency_ms": 370
+  }
+]

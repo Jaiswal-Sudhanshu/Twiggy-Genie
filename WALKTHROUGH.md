@@ -4,7 +4,7 @@
 
 Open a fresh guest session in Bengaluru. Try “something nice”. Genie asks for a dish or cuisine. Select “Spicy veg under ₹300”, expand the tool trace, then type “make it two”. If the new total exceeds the limit, use the cheaper pair action. Review the new dish before confirming. Ranking changes with time of day.
 
-In the December 25 public test, one Veg Manchurian cost ₹286. Doubling it would have cost ₹572. The cart stayed at one dish. After an explicit request for a cheaper pair, Genie previewed two Dabelis at ₹184. A preview still requires approval.
+In the first December 25 public test, one Veg Manchurian cost ₹286. Doubling it would have cost ₹572. The cart stayed at one dish. After an explicit request for a cheaper pair, Genie previewed two Dabelis at ₹184. That substitution lost the requested spice level. After fixing the filter, the public retest returned two Pav Bhaji portions at ₹228 and spice 4/5. A preview still requires approval.
 
 ## Minutes 3–6 · Trace the request
 
@@ -29,6 +29,8 @@ For high-value orders, the first placement requires a second approval. External 
 Run python -m unittest -v and python verify.py against a local instance. Explain the original quantity-edit bug. Only the stored profile budget was being checked. Now the stricter limit survives in the cart and applies through both API and chat. Show test_turn_budget_and_cart_buttons in [test_rules.py](test_rules.py).
 
 A second regression appeared during development. “Something nice” triggered a preview because the saved budget was mistaken for an explicit request. A separate explicit_budget flag restored clarification. First-turn evaluation went from 35 back to 36 passes.
+
+Try “order paneer” and then “no dairy please”. The earlier cart must clear. Explain why invalidating the old confirmation in the same transaction prevents a later approval from reviving it. Show the HTTP regression in regression.py.
 
 ## Minutes 17–20 · Explain limitations
 
