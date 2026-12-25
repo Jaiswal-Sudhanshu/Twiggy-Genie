@@ -5,12 +5,15 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 import commerce as co
+import storage
 from app import app
 from evaluate import chat
 
 
 class Rules(unittest.TestCase):
     def setUp(self):
+        if storage.pool:
+            self.fail("Unset DATABASE_URL before running SQLite tests")
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         original = co.dbpath

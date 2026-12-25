@@ -5,9 +5,7 @@ import json
 import math
 import os
 import secrets
-import sqlite3
 import time
-from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
 from typing import Literal
@@ -16,6 +14,7 @@ from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import BaseModel, Field, field_validator
 
+import storage
 from allergies import labelled
 from policy import Limits
 
@@ -86,28 +85,11 @@ uid = ContextVar("uid")
 dbpath = os.getenv("DB_PATH", "twiggy.db")
 
 
-@contextmanager
 def db():
-    c = sqlite3.connect(dbpath, timeout=8)
-    c.row_factory = sqlite3.Row
-    try:
-        with c:
-            c.execute("BEGIN IMMEDIATE")
-            yield c
-    finally:
-        c.close()
+    return storage.transaction(dbpath,uid.get(None))
 
 
-with db() as c:
-    c.executescript("""
- CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY AUTOINCREMENT,email TEXT UNIQUE,password TEXT,profile TEXT,cart TEXT DEFAULT '{}',confirmation TEXT,expiry REAL,waiting INTEGER DEFAULT 0);
- CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,owner INTEGER,expiry REAL);
- CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY,owner INTEGER,created REAL,receipt TEXT,cancelled INTEGER DEFAULT 0);
- CREATE INDEX IF NOT EXISTS by_owner ON orders(owner,created);
- """)
-
-    if "limits" not in {row[1] for row in c.execute("PRAGMA table_info(users)")}:
-        c.execute("ALTER TABLE users ADD COLUMN limits TEXT NOT NULL DEFAULT '{}'")
+storage.initialize(dbpath)
 
 
 def active_limits(c):

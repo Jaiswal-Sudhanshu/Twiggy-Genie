@@ -7,12 +7,14 @@ import sqlite3
 import time
 from contextlib import asynccontextmanager
 
+import psycopg
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from mcp.server.fastmcp.exceptions import ToolError
 from pydantic import BaseModel, Field
 
 import commerce as co
+import storage
 from genie import respond
 from protection import COOKIE, browser_session, enforce
 
@@ -58,7 +60,7 @@ async def authenticate(request: Request, next_call):
                 401,
                 headers={"WWW-Authenticate": "Bearer"},
             )
-        co.uid.set(row[0])
+        co.uid.set(row["owner"])
     response = await next_call(request)
     response.headers["Cache-Control"] = "no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
@@ -83,12 +85,15 @@ def script():
 
 @app.get("/health")
 def health():
-    try:
-        with sqlite3.connect(co.dbpath, timeout=1) as connection:
+    # Repeated host liveness probes must allow the free database to sleep.
+    if not storage.pool:
+        with co.db() as connection:
             connection.execute("SELECT id FROM users LIMIT 1").fetchone()
-    except sqlite3.Error:
-        raise HTTPException(503, "Storage unavailable") from None
-    return {"restaurants": len(co.restaurants), "dishes": len(co.dishes)}
+    return {
+        "restaurants": len(co.restaurants),
+        "dishes": len(co.dishes),
+        "storage": "postgres" if storage.pool else "sqlite",
+    }
 
 
 def issue(c, user):
@@ -115,8 +120,9 @@ def fresh(p: co.Profile):
         return issue(
             c,
             c.execute(
-                "INSERT INTO users(profile) VALUES(?)", (p.model_dump_json(),)
-            ).lastrowid,
+                "INSERT INTO users(profile) VALUES(?) RETURNING id",
+                (p.model_dump_json(),),
+            ).fetchone()["id"],
         )
 
 
@@ -149,12 +155,12 @@ def signup(a: Credentials, request: Request):
                 issue(
                     c,
                     c.execute(
-                        "INSERT INTO users(email,password,profile) VALUES(?,?,?)",
+                        "INSERT INTO users(email,password,profile) VALUES(?,?,?) RETURNING id",
                         (a.email.lower(), encoded, co.Profile().model_dump_json()),
-                    ).lastrowid,
+                    ).fetchone()["id"],
                 ),
             )
-    except sqlite3.IntegrityError:
+    except (sqlite3.IntegrityError, psycopg.errors.UniqueViolation):
         raise HTTPException(409, "Account already exists")
 
 

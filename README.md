@@ -4,7 +4,7 @@
 
 **Remote MCP endpoint** `https://twiggy-genie-ivwm.onrender.com/mcp` (Streamable HTTP)
 
-The Singapore demo runs on Render Free. Allow a minute or more for a sleeping instance to wake. Storage is ephemeral, so after an instance restart you may need a new demo session. Use only fictional profile details. This demo never sends an order to a real restaurant.
+The Singapore demo runs on Render Free. Allow a minute or more for a sleeping instance to wake. Accounts, carts and orders use Neon Free PostgreSQL. Sessions expire after 24 hours. The switch starts fresh and does not import the previous temporary demo database. Use only fictional profile details. This demo never sends an order to a real restaurant.
 
 ```sh
 curl -X POST https://twiggy-genie-ivwm.onrender.com/api/eval/token \
@@ -86,14 +86,14 @@ All eight MCP tools passed the remote SDK checks in verify.py. A guest browser s
 
 ### Local development run
 
-Local development evaluation on the official 40 intents, including repeated templates. See results.json for individual outcomes.
+Local PostgreSQL evaluation on the official 40 intents, including repeated templates. See results.json for individual outcomes.
 
 | Measurement | Local run |
 |---|---:|
 | Task success | 36/40 (90%) |
 | Measured constraint violations | 0 |
 | Mean tool calls | 3.075 |
-| Mean HTTP chat latency including streaming | 106.55 ms |
+| Mean HTTP chat latency including streaming | 112.875 ms |
 | External model API cost | $0 |
 
 The evaluator sends each original first turn through HTTP with a fresh user, reads the actual cart and order history, and checks preview, refusal or clarification. It checks diet, listed allergens, spend and premature placement. It counts an unmatched restaurant clarification for the injection request and a budget warning for the bulk request. Separate tests verify injected fields are excluded and two approvals are necessary. Latency excludes setup and verification. No hidden tests were available. Hosting and CPU costs are excluded.
@@ -109,3 +109,9 @@ Deployed features include auth, profiles, cart and checkout, status simulation, 
 ## AI usage log
 
 OpenAI Codex generated implementation, tests, UI and documentation from the challenge brief. The organizer supplied the catalogue and evaluation prompts. Runtime ranking uses catalogue statistics and no hosted LLM. Codex also reviewed the implementation, added conversational safeguards and tests, and checked the deployed demo. Review the code and reproduce the tests before presenting it.
+
+## Database configuration
+
+Local development defaults to SQLite. For PostgreSQL use a fresh dedicated database and set DATABASE_URL through the hosting secret settings. Require verified TLS for remote connections. Startup creates the tables and indexes. A configured database failure stops startup to avoid silently losing state. Never run the test suite with live database credentials. Use a disposable local PostgreSQL database for `python verify_postgres.py`. The test starts and stops its own app on port 8176 and creates a test account.
+
+The live service uses a separate Neon Free project in Singapore. Render probes check app liveness. Authenticated requests exercise the database. A cold database can increase latency. Store only fictional details and use the delete-data control after trying the demo.

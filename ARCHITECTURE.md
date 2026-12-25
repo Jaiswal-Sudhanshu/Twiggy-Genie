@@ -6,7 +6,7 @@ flowchart TD
   C[MCP client] -->|Bearer and Streamable HTTP| D[FastMCP]
   B -->|In-process call_tool| D
   D --> E[Commerce rules]
-  E --> F[(SQLite)]
+  E --> F[(Neon PostgreSQL or local SQLite)]
   E --> G[Catalogue index]
   G --> H[TF-IDF ranking]
   H --> B
@@ -33,7 +33,7 @@ The language module extracts quantities, delivery windows and exclusions. The va
 
 Web requests now use an HttpOnly SameSite Strict cookie, a custom request header and same-origin fetch checks. MCP always needs a bearer token. A bounded in-process sliding window throttles high-volume callers. It is per observed network peer, so shared proxies can share quotas. This is a single-worker demo. Session expiry is checked on access, and later session creation removes expired guest records. Deleting demo data from the UI removes the account, sessions and orders from the application database. Infrastructure logs are separate.
 
-The live instance uses ephemeral storage. A fresh page load after a reset can start a new guest session. No local database file is bundled into the image. For a durable deployment use a persistent volume for one replica or a managed database and a separate migration before scaling.
+The live service uses Neon PostgreSQL. [storage.py](storage.py) uses a bounded pool of up to five connections. Each authenticated transaction locks the current user row before reading or changing their cart. Competing placements serialize on that row, so the second sees a consumed confirmation. Timestamp columns use double precision for fractional Unix seconds. SQLite remains the default for local development. The production URL is stored only in Render settings.
 
 ## Failure to demonstrate
 
@@ -46,4 +46,4 @@ Set a ₹1,000 profile budget and request “spicy veg under ₹300”. Previous
 
 Before routing an intent, apply_restrictions merges new safety limits, removes conflicting lines and cancels stale approval inside one database transaction. [edits.py](edits.py) checks the source dish before a replacement is ranked. A cheaper pair preserves the requested hot or mild range. [regression.py](regression.py) exercises these paths over HTTP including attempts to reuse a previous preview.
 
-The readiness endpoint reads the user table and returns HTTP 503 on database errors. The UI also supports optional browser speech services. Dictation requires explicit activation and leaves text in the composer for review. Audio handling depends on the browser provider.
+Startup checks the database schema. To allow idle compute to suspend, repeated PostgreSQL liveness probes check only the application. The UI also supports optional browser speech services. Dictation requires explicit activation and leaves text in the composer for review. Audio handling depends on the browser provider.
