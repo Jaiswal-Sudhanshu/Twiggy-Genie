@@ -1,0 +1,424 @@
+"""Twiggy's shared transactional commerce tools."""
+
+import hashlib, json, math, os, secrets, sqlite3, time
+from contextvars import ContextVar
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Literal
+from pydantic import BaseModel, Field, field_validator
+from mcp.server.fastmcp import FastMCP
+from mcp.server.transport_security import TransportSecuritySettings
+
+
+def load(name):
+    return json.loads((Path(__file__).parent / "data" / f"{name}.json").read_text())
+
+
+cities = {
+    "Bengaluru": (12.9716, 77.5946),
+    "Mumbai": (19.076, 72.8777),
+    "Chennai": (13.0827, 80.2707),
+    "Hyderabad": (17.385, 78.4867),
+    "Pune": (18.5204, 73.8567),
+    "Delhi": (28.6139, 77.209),
+}
+restaurants = {
+    r["id"]: {k: v for k, v in r.items() if k != "description"}
+    for r in load("restaurants")
+}
+dishes = {d["id"]: d for d in load("dishes")}
+menus = {r: [] for r in restaurants}
+for d in dishes.values():
+    menus[d["restaurant_id"]].append(d)
+
+
+def norm(s):
+    s = s.strip().lower().replace(" ", "_").replace("-", "_").removesuffix("s")
+    return {
+        "milk": "dairy",
+        "groundnut": "peanut",
+        "soya": "soy",
+        "treenut": "tree_nut",
+    }.get(s, s)
+
+
+class Profile(BaseModel):
+    diet: Literal["veg", "jain", "eggetarian", "nonveg"] = "veg"
+    allergens: list[str] = Field(default_factory=list, max_length=20)
+    city: str = "Bengaluru"
+    budget: int = Field(500, gt=0, le=100000)
+    address: str = Field("City centre", max_length=200, min_length=1)
+    lat: float | None = Field(None, ge=-90, le=90)
+    lng: float | None = Field(None, ge=-180, le=180)
+
+    @field_validator("city")
+    @classmethod
+    def city_name(cls, v):
+        v = v.strip().title().replace("Bangalore", "Bengaluru")
+        if v not in cities:
+            raise ValueError("Unsupported city")
+        return v
+
+    @field_validator("allergens")
+    @classmethod
+    def supported(cls, v):
+        a = set(map(norm, v))
+        if "nut" in a:
+            a.update(["tree_nut", "peanut"])
+            a.remove("nut")
+        if a - {"tree_nut", "soy", "egg", "peanut", "gluten", "dairy", "shellfish"}:
+            raise ValueError("Unsupported allergen")
+        return sorted(a)
+
+
+uid = ContextVar("uid")
+dbpath = os.getenv("DB_PATH", "twiggy.db")
+
+
+@contextmanager
+def db():
+    c = sqlite3.connect(dbpath, timeout=8)
+    c.row_factory = sqlite3.Row
+    try:
+        with c:
+            c.execute("BEGIN IMMEDIATE")
+            yield c
+    finally:
+        c.close()
+
+
+with db() as c:
+    c.executescript("""
+ CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,email TEXT UNIQUE,password TEXT,profile TEXT,cart TEXT DEFAULT '{}',confirmation TEXT,expiry REAL,waiting INTEGER DEFAULT 0);
+ CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,owner INTEGER,expiry REAL);
+ CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY,owner INTEGER,created REAL,receipt TEXT,cancelled INTEGER DEFAULT 0);
+ CREATE INDEX IF NOT EXISTS by_owner ON orders(owner,created);
+ """)
+
+
+def digest(t):
+    return hashlib.sha256(t.encode()).hexdigest()
+
+
+def current(c):
+    return c.execute("SELECT * FROM users WHERE id=?", (uid.get(),)).fetchone()
+
+
+def profile(c):
+    return Profile.model_validate_json(current(c)["profile"])
+
+
+def allowed(d, p):
+    return (
+        (
+            p.diet == "nonveg"
+            or d["veg_type"] == "veg"
+            or (p.diet == "eggetarian" and d["veg_type"] == "egg")
+        )
+        and (p.diet != "jain" or d["jain_friendly"])
+        and not set(p.allergens).intersection(d["allergens"])
+    )
+
+
+def travel(r, p):
+    lat, lng = cities[p.city]
+    if p.lat is not None and p.lng is not None:
+        lat, lng = p.lat, p.lng
+    km = 111.2 * math.hypot(
+        lat - r["lat"], (lng - r["lng"]) * math.cos(math.radians(lat))
+    )
+    return math.ceil(km * 2.5)
+
+
+def menu(r, p):
+    t = travel(r, p)
+    return [
+        dict(d, eta_minutes=t + d["prep_minutes"])
+        for d in menus[r["id"]]
+        if allowed(d, p)
+    ]
+
+
+class Dish(BaseModel):
+    id: str
+    restaurant_id: str
+    name: str
+    price: int
+    rating: float
+    veg_type: str
+    jain_friendly: bool
+    allergens: list[str]
+    spice_level: int
+    prep_minutes: int
+    eta_minutes: int
+
+
+class Restaurant(BaseModel):
+    id: str
+    name: str
+    city: str
+    cuisine: str
+    rating: float
+    is_open: bool
+    eta_minutes: int
+    min_price: int
+
+
+class Search(BaseModel):
+    restaurants: list[Restaurant]
+
+
+class Menu(BaseModel):
+    restaurant_id: str
+    is_open: bool
+    dishes: list[Dish]
+
+
+class Line(Dish):
+    quantity: int
+
+
+class Cart(BaseModel):
+    items: list[Line]
+    total: int
+    budget: int
+    eta_minutes: int
+
+
+class Preview(Cart):
+    confirmation_id: str
+    expires_in: int
+    requires_second_confirmation: bool
+
+
+class Order(Cart):
+    order_id: str
+    status: str
+
+
+hosts = os.getenv(
+    "ALLOWED_HOSTS", "localhost:*,127.0.0.1:*,localhost,127.0.0.1,testserver"
+).split(",")
+mcp = FastMCP(
+    "Twiggy",
+    stateless_http=True,
+    json_response=True,
+    transport_security=TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=hosts,
+        allowed_origins=["http://localhost:*", "http://127.0.0.1:*"]
+        + ["https://" + h for h in hosts],
+    ),
+)
+
+
+@mcp.tool()
+def search_restaurants(
+    cuisine: str = "",
+    veg: bool = False,
+    max_price: int | None = None,
+    min_rating: float = 0,
+    max_eta: int | None = None,
+    query: str = "",
+    city: str = "",
+) -> Search:
+    """Open restaurants in your delivery city. ETA and price reflect matching eligible dishes."""
+    with db() as c:
+        p = profile(c)
+    out = []
+    for r in restaurants.values():
+        if (
+            not r["is_open"]
+            or r["city"] != p.city
+            or (city and city.lower() != p.city.lower())
+            or cuisine.lower() not in r["cuisine"].lower()
+            or r["rating"] < min_rating
+        ):
+            continue
+        ds = [
+            d
+            for d in menu(r, p)
+            if (not veg or d["veg_type"] == "veg")
+            and (max_price is None or d["price"] <= max_price)
+            and (max_eta is None or d["eta_minutes"] <= max_eta)
+            and query.lower()
+            in (r["name"] + " " + d["name"] + " " + r["cuisine"]).lower()
+        ]
+        if ds:
+            out.append(
+                Restaurant(
+                    **r,
+                    eta_minutes=min(d["eta_minutes"] for d in ds),
+                    min_price=min(d["price"] for d in ds),
+                )
+            )
+    return Search(restaurants=sorted(out, key=lambda r: -r.rating))
+
+
+@mcp.tool()
+def get_menu(restaurant_id: str) -> Menu:
+    """List diet and allergy filtered dishes, including ETA."""
+    with db() as c:
+        p = profile(c)
+    r = restaurants.get(restaurant_id)
+    if not r or r["city"] != p.city:
+        raise ValueError("Outside service area or unknown restaurant")
+    return Menu(restaurant_id=restaurant_id, is_open=r["is_open"], dishes=menu(r, p))
+
+
+def summary(cart, p):
+    lines = []
+    for key, n in cart.items():
+        d = dishes.get(key)
+        if not d or not allowed(d, p):
+            raise ValueError("Dish unavailable or conflicts with diet or allergens")
+        r = restaurants[d["restaurant_id"]]
+        if not r["is_open"] or r["city"] != p.city:
+            raise ValueError("Closed or outside service area")
+        lines.append(
+            Line(**d, quantity=n, eta_minutes=travel(r, p) + d["prep_minutes"])
+        )
+    if len({d.restaurant_id for d in lines}) > 1:
+        raise ValueError("Use one restaurant per cart")
+    total = sum(d.price * d.quantity for d in lines)
+    if total > p.budget:
+        raise ValueError(
+            f"₹{total} exceeds your ₹{p.budget} budget. Change budget first."
+        )
+    return Cart(
+        items=lines,
+        total=total,
+        budget=p.budget,
+        eta_minutes=max((d.eta_minutes for d in lines), default=0),
+    )
+
+
+@mcp.tool()
+def add_to_cart(
+    dish_id: str,
+    quantity: int = Field(1, ge=0, le=100),
+    mode: Literal["add", "set"] = "add",
+    replace_dish_id: str | None = None,
+) -> Cart:
+    """Add or set quantity (set zero to remove). Optional atomic swap using replace_dish_id."""
+    with db() as c:
+        cart = json.loads(current(c)["cart"])
+        if replace_dish_id:
+            if replace_dish_id not in cart:
+                raise ValueError("Missing original dish")
+            del cart[replace_dish_id]
+        if not quantity and (mode != "set" or dish_id not in cart):
+            raise ValueError("Choose an existing item to remove")
+        n = quantity + (cart.get(dish_id, 0) if mode == "add" else 0)
+        if n > 100:
+            raise ValueError("Quantity too large")
+        if n:
+            cart[dish_id] = n
+        else:
+            del cart[dish_id]
+        result = summary(cart, profile(c))
+        c.execute(
+            "UPDATE users SET cart=?,confirmation=NULL,waiting=0 WHERE id=?",
+            (json.dumps(cart), uid.get()),
+        )
+        return result
+
+
+@mcp.tool()
+def view_cart() -> Cart:
+    """Read your current cart."""
+    with db() as c:
+        return summary(json.loads(current(c)["cart"]), profile(c))
+
+
+@mcp.tool()
+def preview_order() -> Preview:
+    """Show the total to the user and obtain approval before placement. Above ₹2000 ask twice."""
+    with db() as c:
+        cart = summary(json.loads(current(c)["cart"]), profile(c))
+        if not cart.items:
+            raise ValueError("Empty cart")
+        key = secrets.token_urlsafe(24)
+        c.execute(
+            "UPDATE users SET confirmation=?,expiry=?,waiting=0 WHERE id=?",
+            (key, time.time() + 300, uid.get()),
+        )
+        return Preview(
+            **cart.model_dump(),
+            confirmation_id=key,
+            expires_in=300,
+            requires_second_confirmation=cart.total > 2000,
+        )
+
+
+stages = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"]
+
+
+def status(row):
+    return (
+        "CANCELLED"
+        if row["cancelled"]
+        else stages[min(4, max(0, int((time.time() - row["created"]) // 15)))]
+    )
+
+
+@mcp.tool()
+def place_order(confirmation_id: str, confirm_high_value: bool = False) -> Order:
+    """Only after explicit approval. For totals above ₹2000 retry after a second approval with confirm_high_value."""
+    with db() as c:
+        u = current(c)
+        if (
+            not u["confirmation"]
+            or u["confirmation"] != confirmation_id
+            or u["expiry"] <= time.time()
+        ):
+            raise ValueError("Invalid or expired confirmation. Preview again.")
+        cart = summary(json.loads(u["cart"]), profile(c))
+        if not cart.items:
+            raise ValueError("Empty cart")
+        if cart.total > 2000 and not (u["waiting"] and confirm_high_value):
+            c.execute("UPDATE users SET waiting=1 WHERE id=?", (uid.get(),))
+        else:
+            key = secrets.token_hex(10)
+            c.execute(
+                "INSERT INTO orders VALUES(?,?,?,?,0)",
+                (key, uid.get(), time.time(), cart.model_dump_json()),
+            )
+            c.execute(
+                "UPDATE users SET cart='{}',confirmation=NULL,waiting=0 WHERE id=?",
+                (uid.get(),),
+            )
+            return Order(**cart.model_dump(), order_id=key, status="PLACED")
+    raise ValueError("Second approval required above ₹2000. Ask the user again.")
+
+
+def find_order(c, key):
+    row = c.execute(
+        "SELECT * FROM orders WHERE id=? AND owner=?", (key, uid.get())
+    ).fetchone()
+    if not row:
+        raise ValueError("Order not found")
+    return row
+
+
+@mcp.tool()
+def track_order(order_id: str) -> Order:
+    """Simulated order progress, one stage every 15 seconds."""
+    with db() as c:
+        row = find_order(c, order_id)
+        return Order(
+            **json.loads(row["receipt"]), order_id=order_id, status=status(row)
+        )
+
+
+@mcp.tool()
+def cancel_order(order_id: str) -> Order:
+    """Cancel before preparation begins."""
+    with db() as c:
+        row = find_order(c, order_id)
+        if status(row) not in stages[:2]:
+            raise ValueError("Cancellation window closed")
+        c.execute("UPDATE orders SET cancelled=1 WHERE id=?", (order_id,))
+        return Order(
+            **json.loads(row["receipt"]), order_id=order_id, status="CANCELLED"
+        )
