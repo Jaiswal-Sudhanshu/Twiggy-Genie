@@ -1,5 +1,24 @@
 # Twiggy Genie
 
+[Open Twiggy Genie](https://twiggy-genie-ivwm.onrender.com/) · [Health check](https://twiggy-genie-ivwm.onrender.com/health) · [API documentation](https://twiggy-genie-ivwm.onrender.com/docs)
+
+**Remote MCP endpoint** `https://twiggy-genie-ivwm.onrender.com/mcp` (Streamable HTTP)
+
+The Singapore demo runs on Render Free. Allow a minute or more for a sleeping instance to wake. Storage is ephemeral, so after an instance restart you may need a new demo session. Use only fictional profile details. This demo never sends an order to a real restaurant.
+
+```sh
+curl -X POST https://twiggy-genie-ivwm.onrender.com/api/eval/token \
+  -H 'Content-Type: application/json' \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+```
+
+Use the returned token as a bearer credential in an MCP client. Never commit it. To verify the public service from a machine with direct internet access run the following after installing dependencies.
+
+```sh
+python verify.py https://twiggy-genie-ivwm.onrender.com
+python evaluate.py https://twiggy-genie-ivwm.onrender.com
+```
+
 A simulated food-ordering assistant with eight typed MCP tools, 120 restaurants and 3,000 dishes across six cities. No payments, real deliveries or external model keys. Use fictional addresses.
 
 ## Run locally
@@ -49,6 +68,12 @@ python evaluate.py
 ```
 
 The last two commands require a running server and accept an optional base URL. For optional UI tests install Playwright and Chromium, then run `python browser_test.py http://127.0.0.1:8000`. CHROME_BIN can select an installed Chromium executable.
+
+### Public deployment check · 25 December 2026
+
+All eight MCP tools passed the remote SDK checks in verify.py. A guest browser session previewed a ₹286 order, waited for approval and received the PLACED event. On the running service, the 40 sample first turns produced **36/40 successes**, zero measured violations, 10.625 tool calls per turn and 504.35 ms mean chat latency. External model API cost was $0. See [live-results.json](live-results.json). The remote run used the same scoring logic with three concurrent clients through a network proxy, excluding cold start. The standard script runs sequentially. Neither run predicts hidden test results.
+
+### Local development run
 
 Local development evaluation on the official 40 intents, including repeated templates. See results.json for individual outcomes.
 
