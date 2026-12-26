@@ -1,6 +1,7 @@
 import re
 
 from allergies import exclusions
+from conversation import translate
 
 
 def slots(s):
@@ -45,16 +46,50 @@ def slots(s):
 
 def normalize(text):
     """Normalize everyday and Roman Hindi requests without granting consent."""
-    s = re.sub(r"\s+", " ", text.lower().replace("’", "'")).strip(" .!?")
+    s = re.sub(r"\s+", " ", translate(text).lower().replace("’", "'")).strip(" .!?")
     s = re.sub(r"(?<=\d),(?=\d{3}\b)", "", s)
+    s = re.sub(r"₹\s*(?=\d+ (?:mein|ke andar|tak)\b)", "", s)
     replacements = [
+        (
+            r"(?:what can i get|what do you have|what can i order|what is available)",
+            "show meals",
+        ),
+        (
+            r"show meals for (?:₹\s*)?(\d{2,5})(?!\d| people| portions)",
+            r"show meals under ₹\1",
+        ),
+        (r"show (?:me )?(?:the |your )?menu", "show meals"),
+        (r"mirch(?:i)? kam ho", "mild"),
+        (r"pet bharne (?:wala|wali) kuch", "something filling"),
+        (
+            r"i(?:'m| am) (?:really |very )?(?:hungry|starving)[, ]*|(?:bahut |bohot )?bhookh? lagi hai[, ]*",
+            " ",
+        ),
+        (
+            r"(?:can|could|may) i (?:have|get|order)|i(?:'d| would) like to order|i wanna order",
+            "get me",
+        ),
+        (r"i want (?:to order )?(?=\d+\b)", "get me "),
+        (r"pls|plz|kindly", "please"),
+        (r"pet bharne (?:wala|wali)|pet bhar", "filling"),
+        (r"mirch(?:i)? kam|kam mirchi|kam teekha", "mild"),
+        (r"jaldi|quickest", "fastest"),
+        (r"ghar jaisa|ghar ka", "comfort"),
+        (r"dabeli+s?|dabelli", "dabeli"),
+        (r"dosai|dosa+s?", "dosa"),
+        (r"daal", "dal"),
+        (r"chawal", "rice"),
+        (r"(\d+) (?:rupaye?|rupees) (?:mein|me)", r"under \1"),
+        (r"(?:can you|could you) (?:suggest|recommend)", "show"),
+        (r"(?:show|suggest) me something", "show something"),
+        (r"my order status|where's my order", "track order"),
+        (r"(?:mera )?order cancel (?:kar do|karo)", "cancel order"),
         (r"non[- ]?veg(?:etarian)?", "nonveg"),
-        (r"dosas", "dosa"),
         (r"non[- ]?spicy", "mild"),
         (r"egg[- ]?etarian|eggetarian", "eggetarian"),
         (r"(?:my )?budget (?:is|of|to|now|only|limit is)", "budget"),
         (r"reduce (?:my |the )?budget to|keep (?:it|this) under", "under"),
-        (r"biryanis|biriyani|briyani", "biryani"),
+        (r"biryanis|biryaani|biriyani|briyani", "biryani"),
         (r"panir|panneer", "paneer"),
         (r"t[ie]+kha|teekhi|tikhi|chatpata|chatpati|masaledar", "spicy"),
         (
@@ -91,6 +126,7 @@ def normalize(text):
     ]
     for pattern, replacement in replacements:
         s = re.sub(r"\b(?:" + pattern + r")\b", replacement, s)
+    s = re.sub(r"\s+", " ", s).strip(" ,.!?")
     s = re.sub(r"^(?:please )?(?:remove|delete|take out|hatao)\b", "remove", s)
     s = re.sub(r"^(.+?) (?:hata do|nikal do)$", r"remove \1", s)
     s = re.sub(

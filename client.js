@@ -48,6 +48,7 @@ async function refresh() {
       change.onclick = async () => {
         if (busy) return;
         try {
+          menuContext = null;
           await api("tools/add_to_cart", {
             dish_id: d.id,
             quantity: d.quantity + delta,
@@ -150,9 +151,72 @@ async function watch(order) {
     },
   );
 }
+// Follow-ups refer only to the most recent visible list in this tab.
+// Never infer consent. A selection repeats the search and requests a fresh preview.
+let menuContext = null;
+function submitTyped(raw) {
+  if (busy || !raw.trim()) return;
+  if (!menuContext || menuContext.until < Date.now()) return send(raw);
+  const { request, dishes, focus } = menuContext;
+  const phrase = raw
+    .toLowerCase()
+    .trim()
+    .replace(/[.?!]+$/, "")
+    .trim();
+  const comparison =
+    /^(?:(?:which|what) (?:one )?(?:is )?(?:the )?)?(fastest|quickest|cheapest|least expensive)(?: one)?$/.exec(
+      phrase,
+    );
+  const hindiFast =
+    /^(?:isme se |inme se )?(?:sabse )?jaldi (?:kaun|kon)(?: sa|sa)(?: aayega| ayega)?$/.test(
+      phrase,
+    );
+  if (comparison || hindiFast || phrase === "sabse sasta") {
+    const price = /cheap|expensive|sasta/.test(phrase);
+    const metric = price ? "price" : "eta_minutes";
+    const best = dishes.reduce((a, b) => (a[metric] <= b[metric] ? a : b));
+    menuContext.focus = best;
+    add($("messages"), "div", raw, "bubble mine");
+    const reply = add(
+      $("messages"),
+      "div",
+      best.name +
+        " is " +
+        (price ? "the cheapest" : "the fastest") +
+        " of these options. Type “add that” to preview it.",
+      "bubble",
+    );
+    dishCard(reply, best);
+    add(reply, "button", "Add to cart", "primary").onclick = () =>
+      send(request, best.id, "Add " + best.name);
+    end();
+    return;
+  }
+  const name = phrase
+    .replace(/^(?:add|order|choose|i want|i'll take|give me) (?:the )?/, "")
+    .replace(/ please$/, "");
+  let dish = dishes.find((d) =>
+    [d.name, d.name.split(" (")[0]].some((n) => n.toLowerCase() === name),
+  );
+  const position = [
+    /^(?:first|1|1st|pehla|पहला)(?: one| wala)?$/,
+    /^(?:second|2|2nd|dusra|doosra|दूसरा)(?: one| wala)?$/,
+    /^(?:third|3|3rd|teesra|तीसरा)(?: one| wala)?$/,
+  ].findIndex((re) => re.test(name));
+  if (position >= 0) dish = dishes[position];
+  if (
+    /^(?:add that|add it|that one|order that|wahi kar do|wahi de do|वही कर दो)$/.test(
+      phrase,
+    )
+  )
+    dish = focus || (dishes.length === 1 ? dishes[0] : null);
+  if (dish) return send(request, dish.id, raw);
+  return send(raw);
+}
 async function send(text, choice = null, label = text) {
   if (busy || !text.trim()) return;
   busy = true;
+  menuContext = null;
   closeDrawer();
   document.querySelector("article").classList.add("started");
   document.querySelectorAll("#messages button").forEach((b) => b.remove());
@@ -244,7 +308,9 @@ async function send(text, choice = null, label = text) {
 }
 $("composer").onsubmit = (e) => {
   e.preventDefault();
-  send($("q").value);
+  const raw = $("q").value;
+  if (!busy) $("q").value = "";
+  submitTyped(raw);
 };
 document
   .querySelectorAll(".choices button")
@@ -434,8 +500,10 @@ if (Recognition) {
 
 // Only the customer can select an item. A local model may highlight one index.
 async function showChoices(parent, result, request) {
-  const cards = result.choices.map((dish) => {
+  menuContext = { request, dishes: result.choices, until: Date.now() + 300000 };
+  const cards = result.choices.map((dish, index) => {
     const card = add(parent, "div", "", "option");
+    add(card, "small", "Option " + (index + 1));
     dishCard(card, dish);
     const action =
       "Add " + result.quantity + " · ₹" + result.quantity * dish.price;

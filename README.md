@@ -108,6 +108,12 @@ Build with `docker build -t twiggy .` and run with `docker run --rm -p 8000:8000
 
 Deployed features include auth, profiles, cart and checkout, status simulation, MCP, streaming UI, order events, last single-item reorder and evaluations. Limited Hinglish phrases and time-of-day ranking. Optional browser dictation and spoken replies depend on device support. Review the transcript before sending. Speech services may process data externally. Browser tests simulate transcript input, speech output and denied permission. Physical audio and live model inference are unverified. Shared group orders are not implemented. Language understanding uses rules and local statistical retrieval. Arbitrary paraphrases, compound requests and negation can fail. Catalogue labels are synthetic and cannot guarantee food safety. The demo includes per-process request limits, automatic expired guest cleanup on session creation and a delete-data control. No production payment path.
 
+## Typing a whole order
+
+Try “Hey”, “I’m hungry”, “₹200”, “Which is fastest?”, then “add that”. The first four messages leave the cart unchanged. The last one opens a cart preview. Type “no” to decline or “yes” to confirm. You can also type “Hey, I want a Dabeli under ₹200” directly in Bengaluru.
+
+The web chat remembers one displayed list in the current tab for five minutes. “First one”, an exact dish name or “wahi kar do” after a comparison selects an option. The server repeats the search and checks the chosen dish before any cart change. This conversational shortcut is local to the chat UI. MCP clients manage their own context. English, Hinglish and a limited Hindi vocabulary use explicit rules. Unsupported requests can still require rephrasing.
+
 ## Try a comparison
 
 Choose **Compare lunch under ₹350**. The cart stays empty until you choose an item. You can also try “show fastest veg meals rated 4.1+ within half an hour”. Rating here filters restaurants. For a Hinglish example, try “Mujhe 300 rupaye ke andar kuch teekha chahiye, bina moongfali”.

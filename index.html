@@ -33,8 +33,8 @@
               <span class="tag">✦ &nbsp; AI food assistant</span>
               <h1>What are you<br /><em>craving?</em></h1>
               <p>
-                Tell me in English or Hinglish. I’ll check your preferences and
-                ask before ordering.
+                Type a dish or budget in English or Hinglish. I’ll ask before
+                placing your order.
               </p>
             </div>
           </div>
@@ -109,7 +109,7 @@
             required
             maxlength="500"
             aria-label="Message Genie"
-            placeholder="Ask Genie for a meal…"
+            placeholder="Try “dosa under ₹300”…"
             autocomplete="off"
           /><button id="send" class="primary" aria-label="Send">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -192,6 +192,10 @@
           Saving resets your cart and chat restrictions. Include all allergies
           in this profile.
         </p>
+        <p class="muted">
+          This demo serves six cities. Choose one to explore its menu if your
+          city isn’t listed.
+        </p>
         <label
           >City<select name="city">
             <option>Bengaluru</option>
@@ -201,26 +205,36 @@
             <option>Hyderabad</option>
             <option>Pune</option>
           </select></label
-        ><label>Address<input name="address" required maxlength="200" /></label>
-        <div class="row">
-          <label
-            >Latitude (optional)<input
-              name="lat"
-              type="number"
-              step="any"
-              min="-90"
-              max="90" /></label
-          ><label
-            >Longitude (optional)<input
-              name="lng"
-              type="number"
-              step="any"
-              min="-180"
-              max="180"
-          /></label>
-        </div>
+        ><label
+          >Delivery address or landmark (fictional)<input
+            name="address"
+            required
+            maxlength="200"
+        /></label>
+        <details>
+          <summary>Optional coordinates for delivery estimates</summary>
+          <div class="row">
+            <label
+              >Latitude (optional)<input
+                name="lat"
+                type="number"
+                step="any"
+                min="-90"
+                max="90" /></label
+            ><label
+              >Longitude (optional)<input
+                name="lng"
+                type="number"
+                step="any"
+                min="-180"
+                max="180"
+            /></label>
+          </div>
+          <small>Enter latitude and longitude together.</small>
+        </details>
         <small
-          >ETA uses the city centre unless both coordinates are provided.</small
+          >Delivery time uses the city centre by default. Typed addresses are
+          not mapped.</small
         ><label
           >Diet<select name="diet">
             <option>veg</option>

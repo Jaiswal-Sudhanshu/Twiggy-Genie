@@ -62,6 +62,94 @@ class Rules(unittest.TestCase):
             self.assertEqual(other["restaurant_id"], choice["restaurant_id"])
             self.assertLessEqual(other["price"] + choice["price"], 500)
 
+    def test_conversation_starters(self):
+        for greeting in ("Hey", "Hi Genie!", "Namaste", "नमस्ते", "Hello 👋"):
+            result, calls = chat(self.c, greeting)
+            self.assertEqual(result["kind"], "greeting")
+            self.assertNotIn("add_to_cart", calls)
+        for text in (
+            "I am hungry",
+            "I want to order food",
+            "Bhai bahut bhook lagi hai",
+            "मुझे भूख लगी है",
+        ):
+            result, _ = chat(self.c, text)
+            self.assertEqual(result["kind"], "clarify")
+            self.assertIn("budget", result["message"])
+            self.assertEqual(result["message"].count("?"), 1)
+        self.assertFalse(self.tool("view_cart").json()["items"])
+
+    def test_polite_orders(self):
+        for text in (
+            "I want a Dabeli under ₹200",
+            "Hey, I want a Dabeli under ₹200",
+            "Hi Genie! Can I get Dabeli under ₹200?",
+        ):
+            self.fresh()
+            result, _ = chat(self.c, text)
+            self.assertIn("Dabeli", result["preview"]["items"][0]["name"])
+            self.assertEqual(result["preview"]["budget"], 200)
+            self.assertFalse(self.c.get("/api/orders").json())
+        for text in ("hey yes", "I'm hungry yes", "hey, confirm", "no thanks"):
+            self.assertNotIn(
+                "place_order",
+                chat(
+                    self.c, text, confirmation_id=result["preview"]["confirmation_id"]
+                )[1],
+            )
+        self.assertFalse(self.c.get("/api/orders").json())
+
+    def test_budget_reply_and_hindi(self):
+        for text in (
+            "₹150",
+            "150",
+            "What can I get for 150?",
+            "Bhaiya ₹150 mein pet bharne wala kuch khana dikhao, mirchi kam ho",
+            "मुझे १५० रुपये के अंदर कुछ शाकाहारी खाना दिखाओ",
+        ):
+            self.fresh()
+            result, _ = chat(self.c, text)
+            self.assertTrue(result["choices"])
+            self.assertTrue(all(d["price"] <= 150 for d in result["choices"]))
+            if "mirchi" in text:
+                self.assertTrue(all(d["spice_level"] <= 2 for d in result["choices"]))
+            self.assertFalse(self.tool("view_cart").json()["items"])
+
+    def test_typed_amount_blocks_old_checkout(self):
+        preview = chat(self.c, "Hey, order Dabeli")[0]["preview"]
+        result, _ = chat(self.c, "₹50")
+        self.assertIn("paused", result["message"])
+        self.assertTrue(self.tool("view_cart").json()["blocked"])
+        self.assertTrue(
+            self.tool(
+                "place_order", confirmation_id=preview["confirmation_id"]
+            ).is_error
+        )
+        self.assertFalse(self.c.get("/api/orders").json())
+
+    def test_manual_exclusions_and_unavailable_requests(self):
+        for text in (
+            "Hey, no peanuts, show meals under ₹200",
+            "मुझे बिना मूंगफली खाना दिखाओ",
+        ):
+            self.fresh()
+            result, _ = chat(self.c, text)
+            self.assertTrue(
+                all("peanut" not in d["allergens"] for d in result["choices"])
+            )
+            self.assertIn("peanut", self.tool("view_cart").json()["exclusions"])
+        for text in (
+            "I want two rotis and dal",
+            "Hey, order pizza",
+            "Can you deliver to Lucknow?",
+        ):
+            result, calls = chat(self.c, text)
+            self.assertNotIn("add_to_cart", calls)
+            if "Lucknow" in text:
+                self.assertEqual(result["kind"], "coverage")
+                self.assertIn("Bengaluru", result["message"])
+        self.assertFalse(self.tool("view_cart").json()["items"])
+
     def test_expiry(self):
         self.tool("add_to_cart", dish_id="D0001")
         key = self.tool("preview_order").json()["confirmation_id"]

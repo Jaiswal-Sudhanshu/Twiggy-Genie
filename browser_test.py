@@ -96,4 +96,31 @@ with sync_playwright() as p:
     print(
         "Simulated dictation, speech output, microphone denial and model boundary passed"
     )
+    # Type a complete multi-turn order without selecting any dish or cuisine.
+    page = b.new_page(viewport={"width": 390, "height": 844})
+    page.goto(sys.argv[1])
+    page.wait_for_selector("#prefs:not(:empty)", state="attached")
+
+    def type_turn(text):
+        before = page.locator(".bubble:not(.mine)").count()
+        page.fill("#q", text)
+        page.press("#q", "Enter")
+        page.wait_for_function(
+            "n => document.querySelectorAll('.bubble:not(.mine)').length>n && !document.querySelector('#send').disabled",
+            arg=before,
+            timeout=8000,
+        )
+        return page.locator(".bubble:not(.mine)").last.inner_text()
+
+    assert "Hey" in type_turn("Hey!")
+    assert "budget" in type_turn("Bhai bahut bhook lagi hai")
+    assert "matching" in type_turn("200")
+    assert "fastest" in type_turn("isme se sabse jaldi konsa aayega?")
+    assert page.inner_text("#total") == "₹0"
+    assert "Place this order?" in type_turn("wahi kar do")
+    assert 0 < int(page.inner_text("#total")[1:]) <= 200
+    assert "stopped" in type_turn("no")
+    assert "Order placed" not in page.inner_text("#messages")
+    page.close()
+    print("Keyboard-only Hinglish comparison, selection and decline passed")
     b.close()

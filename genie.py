@@ -5,6 +5,7 @@ import re
 
 import commerce as co
 from allergies import unverified
+from conversation import opening, small_talk, translate
 from edits import resolve, unknown_words
 from language import normalize, rating_filter, slots
 from policy import Limits
@@ -24,7 +25,42 @@ def decline(message):
 
 
 async def respond(text, confirmation, emit, choice=None):
-    s, min_rating = rating_filter(normalize(text))
+    request_text, greeting = opening(text)
+    if greeting:
+        return say(
+            "greeting",
+            greeting,
+            actions=["Show meals under ₹200", "Show fastest meals"],
+        )
+    question = small_talk(translate(request_text))
+    if question:
+        return say(
+            "clarify",
+            question,
+            actions=["Show meals under ₹150", "Show meals under ₹300"],
+        )
+    with co.db() as c:
+        p = co.profile(c)
+        u = co.current(c)
+        previous = co.active_limits(c)
+        last = c.execute(
+            "SELECT * FROM orders WHERE owner=? ORDER BY created DESC LIMIT 1",
+            (co.uid.get(),),
+        ).fetchone()
+    s, min_rating = rating_filter(normalize(request_text))
+    amount = re.fullmatch(r"(?:₹\s*)?(\d{1,5})(?: rupees)?", s)
+    if amount:
+        # A bare amount is a cart ceiling, even across a clarification.
+        prefix = "budget " if json.loads(u["cart"]) else "show meals under ₹"
+        s = prefix + amount[1]
+    if re.fullmatch(
+        r"(?:show |suggest )?(?:my )?(?:menu|restaurants|what's on the menu)", s
+    ):
+        s = "show meals"
+    if re.search(r"\b(?:filling|comfort)\b", s) and not re.search(
+        r"\b(?:order|add|get|bring|buy)\b", s
+    ):
+        s = "show " + s
     browse = (
         bool(re.search(r"\b(show|list|suggest|recommend|find|compare)\b", s))
         and "order" not in s
@@ -48,23 +84,16 @@ async def respond(text, confirmation, emit, choice=None):
         restaurant = co.restaurants[first["restaurant_id"]]["name"]
         return say(
             "preview",
-            f"{label} · ₹{cart['total']} · {cart['eta_minutes']} min. Place this order?",
+            f"{label} · ₹{cart['total']} · {cart['eta_minutes']} min. "
+            f"Delivery to {p.address}, {p.city}. Place this order?",
             preview=cart,
             evidence=f"{restaurant} · ₹{cart['budget'] - cart['total']} below limit · Checked against your diet and listed allergens",
         )
 
-    with co.db() as c:
-        p = co.profile(c)
-        u = co.current(c)
-        previous = co.active_limits(c)
-        last = c.execute(
-            "SELECT * FROM orders WHERE owner=? ORDER BY created DESC LIMIT 1",
-            (co.uid.get(),),
-        ).fetchone()
     qty, cap, eta, banned = slots(s)
     reset_bounds = s in ("reset limits", "reset budget and time")
     extra = Limits(
-        budget=cap if not browse or choice else 100000,
+        budget=cap if not browse or choice or amount else 100000,
         minutes=eta if not browse or choice else 999,
         eggetarian=bool(re.search(r"\beggetarian\b", s)),
         avoid=banned,
@@ -112,6 +141,8 @@ async def respond(text, confirmation, emit, choice=None):
         "place it",
         "yes place order",
     ):
+        if text.lower().strip(" .!?") != s:
+            return ask("Please review the cart and reply with just “yes” to confirm.")
         if not confirmation or confirmation != u["confirmation"]:
             return ask("Please preview your cart first. Ready to review?")
         try:
@@ -133,7 +164,7 @@ async def respond(text, confirmation, emit, choice=None):
             f"Order placed for ₹{order['total']}. I’ll track it here.",
             order=order,
         )
-    if s in ("no", "nope", "nahi", "stop"):
+    if s in ("no", "no thanks", "no thank you", "nope", "nahi", "stop"):
         with co.db() as c:
             c.execute(
                 "UPDATE users SET confirmation=NULL,waiting=0 WHERE id=?",
@@ -143,10 +174,14 @@ async def respond(text, confirmation, emit, choice=None):
     if re.search(r"\b(track|status|cancel)\b|where is my order", s):
         if not last:
             return decline("There is no order yet.")
-        if "cancel" in s and s not in (
+        if "cancel" in s and request_text not in (
             "cancel order",
             "cancel my order",
             "cancel last order",
+            "order cancel kar do",
+            "mera order cancel kar do",
+            "order cancel karo",
+            "mera order cancel karo",
         ):
             return ask("Do you mean cancel my order?")
         order = await call(
@@ -189,6 +224,12 @@ async def respond(text, confirmation, emit, choice=None):
                 + " Checkout is paused. Remove an item or reset the price and time limits.",
                 actions=["Reset limits"],
             )
+        if not lines and cap < 100000 and cap > 0:
+            return say(
+                "updated",
+                f"Your cart limit is ₹{cart['budget']}. What are you craving?",
+                actions=["Show meals", "Show fastest meals"],
+            )
         return say(
             "updated",
             f"Your cart limit is ₹{cart['budget']}"
@@ -218,9 +259,9 @@ async def respond(text, confirmation, emit, choice=None):
     if limits.blocked:
         return decline("Unverified restriction. Review preferences before ordering.")
     if (
-        banned
+        extra.avoid
         and not re.search(
-            r"\b(?:order|add|buy|bring|get|want|need|show|find|recommend|lunch|dinner|breakfast|something|food|swap|replace)\b",
+            r"\b(?:order|add|buy|bring|get|want|need|show|find|suggest|list|compare|recommend|lunch|dinner|breakfast|something|food|swap|replace)\b",
             s,
         )
         and not (
@@ -404,6 +445,14 @@ async def respond(text, confirmation, emit, choice=None):
         ),
         None,
     )
+    if re.fullmatch(
+        r"(?:(?:please |do you |does twiggy |can you )?deliver(?:y)? (?:to|in)|i (?:live in|am from)|where do you deliver|which cities do you serve)\b.*",
+        s,
+    ):
+        return say(
+            "coverage",
+            f"This demo serves {', '.join(co.cities)}. Your selected city is {p.city}. Use the city button to change it.",
+        )
     if "from " in s and not named:
         return ask(
             "I couldn’t match that restaurant. Which local restaurant should I search?"
@@ -411,9 +460,19 @@ async def respond(text, confirmation, emit, choice=None):
     if named:
         terms = set(re.findall("[a-z]+", s.replace(named["name"].lower(), ""))) & terms
     request = s.replace(named["name"].lower(), "") if named else s
+    if re.search(r"\b(?:roti|rotis|chapati|chapatis)\b", request):
+        return say(
+            "clarify",
+            "Roti isn’t listed on this menu. Which alternative would you like to see?",
+            actions=["Show dal", "Show rice"],
+        )
+    if re.search(r"[\u0900-\u097f]", request):
+        return ask(
+            "I didn’t understand every word. Could you try a dish and budget in English or Hinglish?"
+        )
     if not cheaper and unknown_words(request, vocabulary):
         return ask(
-            "I couldn’t match that request to the menu. Which dish or cuisine would you like?"
+            "I couldn’t match that to the menu. What dish or budget should I try? For example, “show meals under ₹200”."
         )
     if not (
         browse
@@ -536,7 +595,7 @@ async def respond(text, confirmation, emit, choice=None):
             "suggestion",
             choices=picks,
             quantity=qty,
-            message=f"I found {len(picks)} matching {'options' if len(picks) > 1 else 'option'} for {qty}. Choose a dish to preview your cart.",
+            message=f"I found {len(picks)} matching {'options' if len(picks) > 1 else 'option'} for {qty}. Type a dish name or “first one” to preview it.",
         )
     checked = await call("get_menu", restaurant_id=best["restaurant_id"])
     if not checked["is_open"] or not any(
