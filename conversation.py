@@ -108,3 +108,18 @@ def small_talk(s):
     ):
         return "What’s your budget for this meal? You can type an amount like ₹200 or tell me a dish."
     return None
+
+
+def declines(text):
+    """Only stand-alone replies. Never swallow a restriction like 'no peanuts'."""
+    return (
+        re.fullmatch(
+            r"(?:no|nope|none|nothing|not now|maybe later|never mind|nevermind|stop|"
+            r"none of (?:these|those|them)|nothing (?:for now|right now)|"
+            r"not (?:hungry|interested)|(?:i'm |i am )?just (?:looking|browsing)|"
+            r"kuch (?:nahi|nahin|nhi)|abhi (?:nahi|nahin|nhi)|nahi|nahin|nhi|कुछ नहीं|अभी नहीं|नहीं)"
+            r"(?:,? (?:thanks|thank you|please))?",
+            text.strip(" ,.!?।"),
+        )
+        is not None
+    )

@@ -64,13 +64,14 @@ Use mode set and quantity zero to remove. For orders above ₹2,000 the first pl
 ```sh
 python -m unittest -v
 python verify.py
+python mcp_evals.py
 python regression.py
 python evaluate.py
 ```
 
-The last three commands require a running server and accept an optional base URL. For optional UI tests install Playwright and Chromium, then run `python browser_test.py http://127.0.0.1:8000`. CHROME_BIN can select an installed Chromium executable.
+The last four commands require a running server and accept an optional base URL. For optional UI tests install Playwright and Chromium, then run `python browser_test.py http://127.0.0.1:8000`. CHROME_BIN can select an installed Chromium executable.
 
-### Current public run · 25 December 2026
+### Previous public run · 25 December 2026
 
 [Walkthrough guide](WALKTHROUGH.md) · [Per-case public results](public-comparison.json) · [Cart policy](policy.py)
 
@@ -86,19 +87,24 @@ A separate local concurrency smoke check used eight workers to create 16 profile
 
 All eight MCP tools passed the remote SDK checks in verify.py. A guest browser session previewed a ₹286 order, waited for approval and received the PLACED event. On the running service, the 40 sample first turns produced **36/40 successes**, zero measured violations, 10.625 tool calls per turn and 504.35 ms mean chat latency. External model API cost was $0. See [live-results.json](live-results.json). The remote run used the same scoring logic with three concurrent clients through a network proxy, excluding cold start. The standard script runs sequentially. Neither run predicts hidden test results.
 
-### Local development run
+### Local verification · 26 December 2026
 
-Local SQLite evaluation on the official 40 intents, including repeated templates. See results.json for individual outcomes.
+Local SQLite, sequential HTTP requests against a running server. The 40 supplied profiles cover 13 distinct prompts. [First-turn results](results.json) and [independent MCP scenarios](mcp-results.json) are separate measurements. These are local results, independent of the public runs above.
 
 | Measurement | Local run |
 |---|---:|
 | Task success | 36/40 (90%) |
 | Measured constraint violations | 0 |
 | Mean tool calls | 3.075 |
-| Mean HTTP chat latency including streaming | 106.95 ms |
+| Mean HTTP chat latency including streaming | 131.925 ms |
+| Median / p95 latency | 131 / 166 ms |
+| Independent MCP scenarios | 23/23 |
+| Unit and integration tests via unittest | 56/56 |
 | External model API cost | $0 |
 
-The evaluator sends each original first turn through HTTP with a fresh user, reads the actual cart and order history, and checks preview, refusal or clarification. It checks diet, listed allergens, spend and premature placement. It counts an unmatched restaurant clarification for the injection request and a budget warning for the bulk request. Separate tests verify injected fields are excluded and two approvals are necessary. Latency excludes setup and verification. No hidden tests were available. Hosting and CPU costs are excluded.
+The MCP suite uses the official Python client over Streamable HTTP. It tests all eight restaurants with injected descriptions, diet and allergen exclusions, city and opening rules, profile budgets, combined filters, stale and replayed approvals, a ₹2,058 order and failed edits. The chat regression checks a spicy-to-mild swap, rejection of the old preview, exactly one order, tracking and cancellation. CI rejects a failed scenario, fewer than 36 first-turn successes or any measured violation. It uploads fresh reports without tokens or approval IDs.
+
+The evaluator sends each original first turn through HTTP with a fresh user, reads the actual cart and order history, and checks preview, refusal or clarification. It checks the source catalogue, city, opening status, quantities, diet, listed allergens, spend, applicable delivery bounds, preview consistency and premature checkout attempts. A valid preview must carry an ID and positive lifetime. Subjective qualities such as a light lunch are not graded. The sample names a nonexistent Spice House 7. The script counts an unmatched restaurant clarification for the injection request and a budget warning for the bulk request. Separate tests verify injected fields are excluded and two approvals are necessary. Latency excludes setup and verification. No hidden tests were available. Hosting and CPU costs are excluded.
 
 Misses 15 and 29 requested chicken biryani for two in Delhi and Pune. Genie now suggests a local alternative without changing the cart. Misses 20 and 34 had no matching dessert under ₹150 in Mumbai and Hyderabad. These still count as misses.
 

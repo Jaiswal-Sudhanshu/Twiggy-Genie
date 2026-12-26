@@ -18,11 +18,13 @@ jobs:
       - run: python -m unittest -v
       - name: Check MCP, conversations, UI and official cases
         run: |
+          rm -f results.json mcp-results.json
           python -m uvicorn app:app &
           server=$!
           trap 'kill "$server"' EXIT
           curl --fail --retry 10 --retry-connrefused http://127.0.0.1:8000/health
           python verify.py
+          python mcp_evals.py
           python regression.py
           python browser_test.py http://127.0.0.1:8000
           python evaluate.py
@@ -32,6 +34,13 @@ jobs:
           assert len(rows) == 40 and sum(row["success"] for row in rows) >= 36
           assert not any(row["violation"] for row in rows)
           PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evaluation-results
+          path: |
+            results.json
+            mcp-results.json
       - name: Check dependency advisories
         run: |
           pip install pip-audit

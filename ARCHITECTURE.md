@@ -16,6 +16,10 @@ flowchart TD
 
 Users hold an optional email and salted scrypt hash, profile JSON, cart quantities keyed by dish ID, active preview token, expiry and second-confirmation flag. Sessions store token digests, owners and expiry. Orders store a random identifier, owner, creation time, cancellation flag and immutable receipt. All order reads filter on both owner and id. Catalogue maps use the original IDs. Restaurant descriptions never enter search, ranking or tool responses.
 
+## Catalogue and cart checks
+
+Both read tools use the same account and conversation constraints. A dish must fit the budget and ETA on its own so a user can still compare replacements. The write path recomputes the entire proposed cart, including quantities, before accepting a mutation. The evaluator reads the original JSON separately so a server-side price or diet error cannot also change its reference data.
+
 ## Decisions worth demonstrating
 
 1. A request-scoped identity comes from the bearer token. Search and menu calls restrict candidates to the user's city and diet. ETA adds preparation to estimated straight-line travel at 24 km/h. Coordinates override city centres. Address text is a label without geocoding.

@@ -129,7 +129,10 @@ with sync_playwright() as p:
         )
         return page.locator(".bubble:not(.mine)").last.inner_text()
 
-    assert "Hey" in type_turn("Hey!")
+    assert "Hey" in type_turn("Hi")
+    assert "No problem" in type_turn("none")
+    assert page.locator("#messages button").count() == 0
+    assert page.locator("#messages li").count() == 0
     assert page.locator("#messages .activity").count() == 0
     assert "budget" in type_turn("Bhai bahut bhook lagi hai")
     assert "matching" in type_turn("200")

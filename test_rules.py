@@ -200,6 +200,33 @@ class Rules(unittest.TestCase):
         chat(self.c, "Reset limits")
         self.assertEqual(self.tool("view_cart").json()["budget"], 500)
 
+    def test_declining_after_hi_does_not_search(self):
+        chat(self.c, "Hi")
+        for text in (
+            "none",
+            "None of these",
+            "no, thanks",
+            "kuch nahi",
+            "अभी नहीं",
+            "just browsing",
+        ):
+            result, calls = chat(self.c, text)
+            self.assertEqual(result["kind"], "paused")
+            self.assertFalse(calls)
+            self.assertNotIn("actions", result)
+        chat(self.c, "no peanuts")
+        self.assertIn("peanut", self.tool("view_cart").json()["exclusions"])
+
+    def test_none_revokes_preview_but_preserves_cart(self):
+        preview = chat(self.c, "order Dabeli")[0]["preview"]
+        key = preview["confirmation_id"]
+        self.assertEqual(
+            chat(self.c, "none", confirmation_id=key)[0]["kind"], "stopped"
+        )
+        self.assertTrue(self.tool("place_order", confirmation_id=key).is_error)
+        self.assertEqual(self.tool("view_cart").json()["items"], preview["items"])
+        self.assertFalse(self.c.get("/api/orders").json())
+
     def test_expiry(self):
         self.tool("add_to_cart", dish_id="D0001")
         key = self.tool("preview_order").json()["confirmation_id"]

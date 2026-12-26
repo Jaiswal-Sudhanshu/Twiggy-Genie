@@ -48,6 +48,10 @@ def check(c):
     new()
     before = chat(c, "order dosa")[0]["preview"]
     chat(c, "my budget is ₹10")
+    assert not tool(
+        "get_menu", restaurant_id=before["items"][0]["restaurant_id"]
+    ).json()["dishes"]
+    assert not tool("search_restaurants", max_price=9999).json()["restaurants"]
     assert cart()["blocked"] and tool("preview_order").is_error
     chat(c, "reset limits")
     assert tool("place_order", confirmation_id=before["confirmation_id"]).is_error
@@ -70,6 +74,22 @@ def check(c):
     assert item["quantity"] == 2 and item["spice_level"] >= 4 and pair["total"] <= 300
     assert not c.get("/api/orders").raise_for_status().json()
     print("Edits passed", item["name"], item["spice_level"], pair["total"])
+
+    new()
+    first = chat(c, "order spicy paneer")[0]["preview"]
+    second = chat(c, "swap the paneer for something less spicy")[0]["preview"]
+    assert second["items"][0]["spice_level"] < first["items"][0]["spice_level"]
+    assert (
+        chat(c, "yes", confirmation_id=first["confirmation_id"])[0]["kind"] != "placed"
+    )
+    assert not c.get("/api/orders").raise_for_status().json()
+    key = second["confirmation_id"]
+    placed = chat(c, "yes", confirmation_id=key)[0]["order"]
+    assert chat(c, "yes", confirmation_id=key)[0]["kind"] != "placed"
+    assert len(c.get("/api/orders").raise_for_status().json()) == 1
+    assert chat(c, "track order")[0]["order"]["order_id"] == placed["order_id"]
+    assert chat(c, "cancel my order")[0]["order"]["status"] == "CANCELLED"
+    print("Swap, stale approval, checkout, replay, tracking and cancellation passed")
 
 
 if __name__ == "__main__":

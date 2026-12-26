@@ -26,6 +26,10 @@ For high-value orders, the first placement requires a second approval. External 
 
 ## Minutes 13–17 · Reproduce failures
 
+Run `python mcp_evals.py` against the local server. The first run passed 22/23. A ₹200 account could see a ₹343 dosa in the menu even though cart validation rejected it. Search and menu now apply the tighter of account and conversation limits before returning dishes. A caller asking for a higher maximum cannot override the cap. The new run passed 23/23. Show why a cart check still matters by trying two individually affordable portions that exceed the combined budget.
+
+The 40 sample first turns never exercise a complete checkout. Demonstrate `python regression.py` to show that changing a dish invalidates the old approval, a fresh yes places one order and a repeated yes cannot place another. Explain why a missing dish still counts as a task miss even when the cart remains safe.
+
 Run python -m unittest -v and python verify.py against a local instance. Explain the original quantity-edit bug. Only the stored profile budget was being checked. Now the stricter limit survives in the cart and applies through both API and chat. Show test_turn_budget_and_cart_buttons in [test_rules.py](test_rules.py).
 
 A second regression appeared during development. “Something nice” triggered a preview because the saved budget was mistaken for an explicit request. A separate explicit_budget flag restored clarification. First-turn evaluation went from 35 back to 36 passes.

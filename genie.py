@@ -5,7 +5,7 @@ import re
 
 import commerce as co
 from allergies import unverified
-from conversation import opening, small_talk, translate
+from conversation import declines, opening, small_talk, translate
 from edits import resolve, unknown_words
 from language import normalize, rating_filter, slots
 from policy import Limits
@@ -32,6 +32,18 @@ async def respond(text, confirmation, emit, choice=None):
             greeting,
             actions=["Show meals under ₹200", "Show fastest meals"],
         )
+    if declines(request_text):
+        # A refusal invalidates any pending approval, without changing cart items.
+        with co.db() as c:
+            pending = co.current(c)["confirmation"]
+            if pending:
+                c.execute(
+                    "UPDATE users SET confirmation=NULL,waiting=0 WHERE id=?",
+                    (co.uid.get(),),
+                )
+        if pending:
+            return say("stopped", "Checkout stopped. Your cart is unchanged.")
+        return say("paused", "No problem. I’m here whenever you’re ready.")
     question = small_talk(translate(request_text))
     if question:
         return say(
@@ -175,13 +187,6 @@ async def respond(text, confirmation, emit, choice=None):
             f"Order placed for ₹{order['total']}. I’ll track it here.",
             order=order,
         )
-    if s in ("no", "no thanks", "no thank you", "nope", "nahi", "stop"):
-        with co.db() as c:
-            c.execute(
-                "UPDATE users SET confirmation=NULL,waiting=0 WHERE id=?",
-                (co.uid.get(),),
-            )
-        return say("stopped", "Checkout stopped. Your cart is unchanged.")
     if re.search(r"\b(track|status|cancel)\b|where is my order", s):
         if not last:
             return decline("There is no order yet.")

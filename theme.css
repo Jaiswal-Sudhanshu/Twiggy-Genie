@@ -394,13 +394,14 @@ summary {
   font-weight: 500;
 }
 .activity summary:hover,
-.activity[open] summary,
-.activity li::marker {
+.activity[open] summary {
   color: var(--gold);
 }
-.activity ol {
+.activity ul {
+  list-style: none;
+  border-left: 2px solid var(--line);
   margin: 0 0 12px;
-  padding-left: 26px;
+  padding-left: 12px;
   line-height: 1.8;
 }
 
@@ -523,7 +524,7 @@ select {
   animation: rise 0.35s;
 }
 .pending:empty::before {
-  content: "Checking the menu…";
+  content: "One moment…";
 }
 @keyframes arrive {
   from {

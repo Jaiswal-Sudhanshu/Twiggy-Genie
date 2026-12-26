@@ -130,12 +130,15 @@ def travel(r, p):
     return math.ceil(km * 2.5)
 
 
-def menu(r, p):
+def menu(r, p, safety):
     t = travel(r, p)
     return [
         dict(d, eta_minutes=t + d["prep_minutes"])
         for d in menus[r["id"]]
-        if allowed(d, p)
+        if not safety.blocked
+        and allowed(d, p)
+        and d["price"] <= min(p.budget, safety.budget)
+        and t + d["prep_minutes"] <= safety.minutes
     ]
 
 
@@ -234,7 +237,7 @@ def effective_profile():
             p.diet = "veg"
         elif safety.eggetarian and p.diet == "nonveg":
             p.diet = "eggetarian"
-        return p
+        return p, safety
 
 
 @mcp.tool()
@@ -249,7 +252,7 @@ def search_restaurants(
     include_matches: bool = False,
 ) -> Search:
     """Open restaurants in your delivery city. ETA and price reflect matching eligible dishes."""
-    p = effective_profile()
+    p, safety = effective_profile()
     out = []
     for r in restaurants.values():
         if (
@@ -262,7 +265,7 @@ def search_restaurants(
             continue
         ds = [
             d
-            for d in menu(r, p)
+            for d in menu(r, p, safety)
             if (not veg or d["veg_type"] == "veg")
             and (max_price is None or d["price"] <= max_price)
             and (max_eta is None or d["eta_minutes"] <= max_eta)
@@ -284,11 +287,13 @@ def search_restaurants(
 @mcp.tool()
 def get_menu(restaurant_id: str) -> Menu:
     """List diet and allergy filtered dishes, including ETA."""
-    p = effective_profile()
+    p, safety = effective_profile()
     r = restaurants.get(restaurant_id)
     if not r or r["city"] != p.city:
         raise ValueError("Outside service area or unknown restaurant")
-    return Menu(restaurant_id=restaurant_id, is_open=r["is_open"], dishes=menu(r, p))
+    return Menu(
+        restaurant_id=restaurant_id, is_open=r["is_open"], dishes=menu(r, p, safety)
+    )
 
 
 def safety_only(limits):

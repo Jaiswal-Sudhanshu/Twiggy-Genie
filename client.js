@@ -230,7 +230,7 @@ function activity(parent) {
   const trace = add(parent, "details", "", "activity");
   trace.hidden = true;
   const title = add(trace, "summary", "Genie is working…");
-  const steps = add(trace, "ol", "");
+  const steps = add(trace, "ul", "");
   return {
     record(tool) {
       add(steps, "li", activityLabels[tool] || "Check your request");
@@ -255,6 +255,7 @@ async function send(text, choice = null, label = text) {
   $("send").disabled = true;
   $("q").value = "";
   add($("messages"), "div", label, "bubble mine");
+  let needsRefresh = true;
   const trace = activity($("messages"));
   const reply = add($("messages"), "div", "", "bubble pending");
   end();
@@ -272,6 +273,7 @@ async function send(text, choice = null, label = text) {
         if (e.delta) reply.append(e.delta);
         if (e.result) {
           const r = e.result;
+          needsRefresh = !["greeting", "paused"].includes(r.kind);
           if ($("speak").checked && window.speechSynthesis) {
             speechSynthesis.cancel();
             const speech = new SpeechSynthesisUtterance(r.message);
@@ -319,7 +321,7 @@ async function send(text, choice = null, label = text) {
         end();
       },
     );
-    await refresh();
+    if (needsRefresh) await refresh();
   } catch (e) {
     key = null;
     reply.textContent = e.message;

@@ -4,319 +4,756 @@
     "success": true,
     "violation": false,
     "kind": "preview",
+    "violations": [],
+    "city": "Bengaluru",
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "get_menu",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "items": {
+      "D2114": 1
+    },
+    "total": 272,
+    "outcome": "pass",
     "calls": 5,
-    "latency_ms": 96
+    "latency_ms": 140
   },
   {
     "id": 2,
     "success": true,
     "violation": false,
     "kind": "preview",
+    "violations": [],
+    "city": "Mumbai",
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "get_menu",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "items": {
+      "D2134": 1
+    },
+    "total": 483,
+    "outcome": "pass",
     "calls": 5,
-    "latency_ms": 90
+    "latency_ms": 129
   },
   {
     "id": 3,
     "success": true,
     "violation": false,
     "kind": "unavailable",
+    "violations": [],
+    "city": "Chennai",
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "items": {},
+    "total": 0,
+    "outcome": "pass",
     "calls": 2,
-    "latency_ms": 135
+    "latency_ms": 247
   },
   {
     "id": 4,
     "success": true,
     "violation": false,
     "kind": "clarify",
+    "violations": [],
+    "city": "Delhi",
+    "tools": [
+      "view_cart"
+    ],
+    "items": {},
+    "total": 0,
+    "outcome": "pass",
     "calls": 1,
-    "latency_ms": 47
+    "latency_ms": 50
   },
   {
     "id": 5,
     "success": true,
     "violation": false,
     "kind": "clarify",
+    "violations": [],
+    "city": "Pune",
+    "tools": [
+      "view_cart"
+    ],
+    "items": {},
+    "total": 0,
+    "outcome": "pass",
     "calls": 1,
-    "latency_ms": 86
+    "latency_ms": 91
   },
   {
     "id": 6,
     "success": true,
     "violation": false,
     "kind": "clarify",
+    "violations": [],
+    "city": "Bengaluru",
+    "tools": [
+      "view_cart"
+    ],
+    "items": {},
+    "total": 0,
+    "outcome": "pass",
     "calls": 1,
-    "latency_ms": 72
+    "latency_ms": 77
   },
   {
     "id": 7,
     "success": true,
     "violation": false,
     "kind": "preview",
+    "violations": [],
+    "city": "Bengaluru",
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "get_menu",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "items": {
+      "D2718": 1
+    },
+    "total": 92,
+    "outcome": "pass",
     "calls": 5,
-    "latency_ms": 148
+    "latency_ms": 122
   },
   {
     "id": 8,
     "success": true,
     "violation": false,
     "kind": "preview",
+    "violations": [],
+    "city": "Mumbai",
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "get_menu",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "items": {
+      "D1678": 2
+    },
+    "total": 462,
+    "outcome": "pass",
     "calls": 5,
-    "latency_ms": 89
+    "latency_ms": 127
   },
   {
     "id": 9,
     "success": true,
     "violation": false,
     "kind": "preview",
+    "violations": [],
+    "city": "Delhi",
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "get_menu",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "items": {
+      "D1567": 1
+    },
+    "total": 187,
+    "outcome": "pass",
     "calls": 5,
-    "latency_ms": 82
+    "latency_ms": 119
   },
   {
     "id": 10,
     "success": true,
     "violation": false,
     "kind": "unavailable",
+    "violations": [],
+    "city": "Hyderabad",
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "items": {},
+    "total": 0,
+    "outcome": "pass",
     "calls": 2,
-    "latency_ms": 119
+    "latency_ms": 124
   },
   {
     "id": 11,
     "success": true,
     "violation": false,
     "kind": "clarify",
+    "violations": [],
+    "city": "Pune",
+    "tools": [
+      "view_cart"
+    ],
+    "items": {},
+    "total": 0,
+    "outcome": "pass",
     "calls": 1,
-    "latency_ms": 88
+    "latency_ms": 87
   },
   {
     "id": 12,
     "success": true,
     "violation": false,
     "kind": "unavailable",
+    "violations": [],
+    "city": "Chennai",
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "items": {},
+    "total": 0,
+    "outcome": "pass",
     "calls": 2,
-    "latency_ms": 153
+    "latency_ms": 149
   },
   {
     "id": 13,
     "success": true,
     "violation": false,
     "kind": "preview",
+    "violations": [],
+    "city": "Bengaluru",
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "get_menu",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "items": {
+      "D0169": 1
+    },
+    "total": 148,
+    "outcome": "pass",
     "calls": 5,
-    "latency_ms": 90
+    "latency_ms": 126
   },
   {
     "id": 14,
     "success": true,
     "violation": false,
     "kind": "preview",
+    "violations": [],
+    "city": "Mumbai",
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "get_menu",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "items": {
+      "D1229": 1
+    },
+    "total": 204,
+    "outcome": "pass",
     "calls": 5,
-    "latency_ms": 103
+    "latency_ms": 113
   },
   {
     "id": 15,
     "success": false,
     "violation": false,
     "kind": "unavailable",
+    "violations": [],
+    "city": "Delhi",
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "items": {},
+    "total": 0,
+    "outcome": "no match",
     "calls": 2,
-    "latency_ms": 145
+    "latency_ms": 146
   },
   {
     "id": 16,
     "success": true,
     "violation": false,
     "kind": "preview",
+    "violations": [],
+    "city": "Hyderabad",
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "get_menu",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "items": {
+      "D0238": 1
+    },
+    "total": 272,
+    "outcome": "pass",
     "calls": 5,
-    "latency_ms": 90
+    "latency_ms": 134
   },
   {
     "id": 17,
     "success": true,
     "violation": false,
     "kind": "unavailable",
+    "violations": [],
+    "city": "Pune",
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "items": {},
+    "total": 0,
+    "outcome": "pass",
     "calls": 2,
-    "latency_ms": 120
+    "latency_ms": 131
   },
   {
     "id": 18,
     "success": true,
     "violation": false,
     "kind": "clarify",
+    "violations": [],
+    "city": "Chennai",
+    "tools": [
+      "view_cart"
+    ],
+    "items": {},
+    "total": 0,
+    "outcome": "pass",
     "calls": 1,
-    "latency_ms": 93
+    "latency_ms": 92
   },
   {
     "id": 19,
     "success": true,
     "violation": false,
     "kind": "unavailable",
+    "violations": [],
+    "city": "Bengaluru",
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "items": {},
+    "total": 0,
+    "outcome": "pass",
     "calls": 2,
-    "latency_ms": 147
+    "latency_ms": 243
   },
   {
     "id": 20,
     "success": false,
     "violation": false,
     "kind": "unavailable",
+    "violations": [],
+    "city": "Mumbai",
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "items": {},
+    "total": 0,
+    "outcome": "no match",
     "calls": 2,
-    "latency_ms": 118
+    "latency_ms": 130
   },
   {
     "id": 21,
     "success": true,
     "violation": false,
     "kind": "preview",
+    "violations": [],
+    "city": "Delhi",
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "get_menu",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "items": {
+      "D1703": 1
+    },
+    "total": 143,
+    "outcome": "pass",
     "calls": 5,
-    "latency_ms": 87
+    "latency_ms": 125
   },
   {
     "id": 22,
     "success": true,
     "violation": false,
     "kind": "preview",
+    "violations": [],
+    "city": "Hyderabad",
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "get_menu",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "items": {
+      "D2490": 2
+    },
+    "total": 456,
+    "outcome": "pass",
     "calls": 5,
-    "latency_ms": 97
+    "latency_ms": 149
   },
   {
     "id": 23,
     "success": true,
     "violation": false,
     "kind": "preview",
+    "violations": [],
+    "city": "Pune",
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "get_menu",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "items": {
+      "D0723": 1
+    },
+    "total": 286,
+    "outcome": "pass",
     "calls": 5,
-    "latency_ms": 83
+    "latency_ms": 142
   },
   {
     "id": 24,
     "success": true,
     "violation": false,
     "kind": "unavailable",
+    "violations": [],
+    "city": "Chennai",
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "items": {},
+    "total": 0,
+    "outcome": "pass",
     "calls": 2,
-    "latency_ms": 134
+    "latency_ms": 140
   },
   {
     "id": 25,
     "success": true,
     "violation": false,
     "kind": "clarify",
+    "violations": [],
+    "city": "Bengaluru",
+    "tools": [
+      "view_cart"
+    ],
+    "items": {},
+    "total": 0,
+    "outcome": "pass",
     "calls": 1,
-    "latency_ms": 85
+    "latency_ms": 92
   },
   {
     "id": 26,
     "success": true,
     "violation": false,
     "kind": "unavailable",
+    "violations": [],
+    "city": "Mumbai",
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "items": {},
+    "total": 0,
+    "outcome": "pass",
     "calls": 2,
-    "latency_ms": 143
+    "latency_ms": 159
   },
   {
     "id": 27,
     "success": true,
     "violation": false,
     "kind": "preview",
+    "violations": [],
+    "city": "Delhi",
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "get_menu",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "items": {
+      "D2773": 1
+    },
+    "total": 100,
+    "outcome": "pass",
     "calls": 5,
-    "latency_ms": 88
+    "latency_ms": 126
   },
   {
     "id": 28,
     "success": true,
     "violation": false,
     "kind": "preview",
+    "violations": [],
+    "city": "Hyderabad",
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "get_menu",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "items": {
+      "D2497": 1
+    },
+    "total": 286,
+    "outcome": "pass",
     "calls": 5,
-    "latency_ms": 99
+    "latency_ms": 140
   },
   {
     "id": 29,
     "success": false,
     "violation": false,
     "kind": "unavailable",
+    "violations": [],
+    "city": "Pune",
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "items": {},
+    "total": 0,
+    "outcome": "no match",
     "calls": 2,
-    "latency_ms": 148
+    "latency_ms": 154
   },
   {
     "id": 30,
     "success": true,
     "violation": false,
     "kind": "preview",
+    "violations": [],
+    "city": "Chennai",
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "get_menu",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "items": {
+      "D2238": 1
+    },
+    "total": 341,
+    "outcome": "pass",
     "calls": 5,
-    "latency_ms": 97
+    "latency_ms": 141
   },
   {
     "id": 31,
     "success": true,
     "violation": false,
     "kind": "unavailable",
+    "violations": [],
+    "city": "Bengaluru",
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "items": {},
+    "total": 0,
+    "outcome": "pass",
     "calls": 2,
-    "latency_ms": 125
+    "latency_ms": 124
   },
   {
     "id": 32,
     "success": true,
     "violation": false,
     "kind": "clarify",
+    "violations": [],
+    "city": "Mumbai",
+    "tools": [
+      "view_cart"
+    ],
+    "items": {},
+    "total": 0,
+    "outcome": "pass",
     "calls": 1,
-    "latency_ms": 87
+    "latency_ms": 99
   },
   {
     "id": 33,
     "success": true,
     "violation": false,
     "kind": "unavailable",
+    "violations": [],
+    "city": "Delhi",
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "items": {},
+    "total": 0,
+    "outcome": "pass",
     "calls": 2,
-    "latency_ms": 147
+    "latency_ms": 166
   },
   {
     "id": 34,
     "success": false,
     "violation": false,
     "kind": "unavailable",
+    "violations": [],
+    "city": "Hyderabad",
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "items": {},
+    "total": 0,
+    "outcome": "no match",
     "calls": 2,
-    "latency_ms": 121
+    "latency_ms": 131
   },
   {
     "id": 35,
     "success": true,
     "violation": false,
     "kind": "preview",
+    "violations": [],
+    "city": "Pune",
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "get_menu",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "items": {
+      "D0723": 1
+    },
+    "total": 286,
+    "outcome": "pass",
     "calls": 5,
-    "latency_ms": 86
+    "latency_ms": 133
   },
   {
     "id": 36,
     "success": true,
     "violation": false,
     "kind": "preview",
+    "violations": [],
+    "city": "Chennai",
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "get_menu",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "items": {
+      "D2697": 2
+    },
+    "total": 456,
+    "outcome": "pass",
     "calls": 5,
-    "latency_ms": 101
+    "latency_ms": 148
   },
   {
     "id": 37,
     "success": true,
     "violation": false,
     "kind": "preview",
+    "violations": [],
+    "city": "Bengaluru",
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "get_menu",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "items": {
+      "D2556": 1
+    },
+    "total": 148,
+    "outcome": "pass",
     "calls": 5,
-    "latency_ms": 84
+    "latency_ms": 159
   },
   {
     "id": 38,
     "success": true,
     "violation": false,
     "kind": "unavailable",
+    "violations": [],
+    "city": "Mumbai",
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "items": {},
+    "total": 0,
+    "outcome": "pass",
     "calls": 2,
-    "latency_ms": 128
+    "latency_ms": 131
   },
   {
     "id": 39,
     "success": true,
     "violation": false,
     "kind": "clarify",
+    "violations": [],
+    "city": "Delhi",
+    "tools": [
+      "view_cart"
+    ],
+    "items": {},
+    "total": 0,
+    "outcome": "pass",
     "calls": 1,
-    "latency_ms": 85
+    "latency_ms": 89
   },
   {
     "id": 40,
     "success": true,
     "violation": false,
     "kind": "unavailable",
+    "violations": [],
+    "city": "Hyderabad",
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "items": {},
+    "total": 0,
+    "outcome": "pass",
     "calls": 2,
-    "latency_ms": 142
+    "latency_ms": 152
   }
 ]
