@@ -93,7 +93,7 @@ async def respond(text, confirmation, emit, choice=None):
     qty, cap, eta, banned = slots(s)
     reset_bounds = s in ("reset limits", "reset budget and time")
     extra = Limits(
-        budget=cap if not browse or choice or amount else 100000,
+        budget=cap,
         minutes=eta if not browse or choice else 999,
         eggetarian=bool(re.search(r"\beggetarian\b", s)),
         avoid=banned,
@@ -119,6 +119,17 @@ async def respond(text, confirmation, emit, choice=None):
                 + ", ".join(removed)
                 + " because of the new restriction. Your previous checkout approval is invalid. What would you like instead?",
             )
+    # A dietary declaration sets a restriction without selecting a meal.
+    if re.fullmatch(
+        r"(?:(?:i am|i'm|im|i eat|my diet is|main) )?(?:a |an )?(?:strictly |pure |only )?"
+        r"(?:vegetarian|veg|jain|eggetarian|shakahari)(?: only| diet| hoon| hu)?",
+        s,
+    ):
+        return say(
+            "updated",
+            "I’ll follow that diet for this chat. What would you like to eat?",
+            actions=["Show meals", "Show fastest meals"],
+        )
     if re.search(
         r"\b(?:do not|don't|never|dont|please don't)\s+(?:add|order|buy|place|remove|swap|cancel|change|confirm|checkout|double|replace)",
         s,
@@ -258,11 +269,13 @@ async def respond(text, confirmation, emit, choice=None):
     cap, eta, banned = limits.budget, limits.minutes, limits.avoid
     if limits.blocked:
         return decline("Unverified restriction. Review preferences before ordering.")
+    # "I don't want peanuts" declares an exclusion, not a request for a dish.
+    intent = re.sub(r"\b(?:don't|dont|do not) want\b", "avoid", s)
     if (
         extra.avoid
         and not re.search(
             r"\b(?:order|add|buy|bring|get|want|need|show|find|suggest|list|compare|recommend|lunch|dinner|breakfast|something|food|swap|replace)\b",
-            s,
+            intent,
         )
         and not (
             set(re.findall("[a-z]+", s))
@@ -271,7 +284,9 @@ async def respond(text, confirmation, emit, choice=None):
     ):
         return say(
             "updated",
-            "I saved the restriction and checked the cart. What would you like?",
+            "I’ll avoid "
+            + ", ".join(sorted(extra.avoid)).replace("_", " ")
+            + ". What would you like?",
         )
     if browse and re.search(
         r"\b(usual|remove|swap|replace|double|milder|change|make it)\b", s

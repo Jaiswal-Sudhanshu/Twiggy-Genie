@@ -213,6 +213,36 @@ function submitTyped(raw) {
   if (dish) return send(request, dish.id, raw);
   return send(raw);
 }
+// Tool events describe attempts. Only the server reply confirms the outcome.
+// Keep IDs, constraints and raw arguments out of the conversation.
+const activityLabels = {
+  search_restaurants: "Search nearby restaurants",
+  get_menu: "Check menu availability",
+  view_cart: "Check your cart",
+  add_to_cart: "Update your cart",
+  preview_order: "Review the total and delivery time",
+  place_order: "Request order placement",
+  track_order: "Check delivery status",
+  cancel_order: "Request cancellation",
+};
+
+function activity(parent) {
+  const trace = add(parent, "details", "", "activity");
+  trace.hidden = true;
+  const title = add(trace, "summary", "Genie is working…");
+  const steps = add(trace, "ol", "");
+  return {
+    record(tool) {
+      add(steps, "li", activityLabels[tool] || "Check your request");
+      trace.hidden = false;
+    },
+    finish() {
+      if (!steps.childElementCount) trace.remove();
+      else title.textContent = "How Genie helped";
+    },
+  };
+}
+
 async function send(text, choice = null, label = text) {
   if (busy || !text.trim()) return;
   busy = true;
@@ -225,10 +255,8 @@ async function send(text, choice = null, label = text) {
   $("send").disabled = true;
   $("q").value = "";
   add($("messages"), "div", label, "bubble mine");
-  const trace = add($("messages"), "details", ""),
-    title = add(trace, "summary", "Checking your preferences…"),
-    reply = add($("messages"), "div", "", "bubble pending");
-  let calls = 0;
+  const trace = activity($("messages"));
+  const reply = add($("messages"), "div", "", "bubble pending");
   end();
   try {
     await events(
@@ -240,14 +268,9 @@ async function send(text, choice = null, label = text) {
       ),
       (line) => {
         const e = JSON.parse(line);
-        if (e.tool) {
-          title.textContent =
-            ++calls + " tool calls · " + e.tool.replaceAll("_", " ");
-          add(trace, "code", e.tool + " " + JSON.stringify(e.args));
-        }
+        if (e.tool) trace.record(e.tool);
         if (e.delta) reply.append(e.delta);
         if (e.result) {
-          if (!calls) trace.remove();
           const r = e.result;
           if ($("speak").checked && window.speechSynthesis) {
             speechSynthesis.cancel();
@@ -301,6 +324,7 @@ async function send(text, choice = null, label = text) {
     key = null;
     reply.textContent = e.message;
   } finally {
+    trace.finish();
     busy = false;
     $("send").disabled = false;
     end();

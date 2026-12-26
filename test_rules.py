@@ -150,6 +150,56 @@ class Rules(unittest.TestCase):
                 self.assertIn("Bengaluru", result["message"])
         self.assertFalse(self.tool("view_cart").json()["items"])
 
+    def test_exclusions_in_natural_phrasing(self):
+        for request in (
+            "Please add dabeli, peanuts nahi",
+            "Dabeli, moongfali nahi",
+            "I don't want peanuts",
+            "I do not want peanuts",
+        ):
+            with self.subTest(request=request):
+                self.fresh()
+                reply, _ = chat(self.c, request)
+                if "want" in request:
+                    self.assertEqual(reply["kind"], "updated")
+                self.assertIn("peanut", self.tool("view_cart").json()["exclusions"])
+                chat(self.c, "Order dabeli")
+                self.assertFalse(self.tool("view_cart").json()["items"])
+
+    def test_new_exclusion_revokes_preview(self):
+        key = chat(self.c, "Add dabeli")[0]["preview"]["confirmation_id"]
+        chat(self.c, "peanuts nahi")
+        self.assertFalse(self.tool("view_cart").json()["items"])
+        self.assertTrue(self.tool("place_order", confirmation_id=key).is_error)
+
+    def test_preference_alone_is_not_an_order(self):
+        for text in (
+            "I am vegetarian",
+            "I'm vegetarian",
+            "I am Jain",
+            "I am eggetarian",
+            "main shakahari hoon",
+        ):
+            with self.subTest(text=text):
+                self.fresh(diet="nonveg")
+                result, calls = chat(self.c, text)
+                self.assertEqual(result["kind"], "updated")
+                self.assertNotIn("add_to_cart", calls)
+                self.assertFalse(self.tool("view_cart").json()["items"])
+                choices = chat(self.c, "Show meals")[0]["choices"]
+                self.assertTrue(all(d["veg_type"] != "nonveg" for d in choices))
+                if "Jain" in text:
+                    self.assertTrue(all(d["jain_friendly"] for d in choices))
+
+    def test_browse_budget_survives_independent_request(self):
+        chat(self.c, "Show meals under ₹150")
+        chat(self.c, "order paneer")
+        cart = self.tool("view_cart").json()
+        self.assertEqual(cart["budget"], 150)
+        self.assertLessEqual(cart["total"], 150)
+        chat(self.c, "Reset limits")
+        self.assertEqual(self.tool("view_cart").json()["budget"], 500)
+
     def test_expiry(self):
         self.tool("add_to_cart", dish_id="D0001")
         key = self.tool("preview_order").json()["confirmation_id"]

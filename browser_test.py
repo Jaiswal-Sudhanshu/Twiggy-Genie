@@ -3,6 +3,19 @@ import sys
 
 from playwright.sync_api import sync_playwright
 
+
+def check_activity(page, expected):
+    trace = page.locator("#messages .activity").last
+    assert not trace.evaluate("el => el.open")
+    assert trace.locator("summary").inner_text() == "How Genie helped"
+    trace.locator("summary").click()
+    assert trace.locator("li").last.inner_text() == expected
+    assert not trace.locator("code").count()
+    for raw in ("{}", "tool calls", "view_cart", "order_id", "confirmation_id"):
+        assert raw not in trace.inner_text()
+    trace.locator("summary").click()
+
+
 with sync_playwright() as p:
     b = p.chromium.launch(
         executable_path=os.getenv("CHROME_BIN"), args=["--no-sandbox"]
@@ -33,12 +46,16 @@ with sync_playwright() as p:
             page.click("#review")
             page.wait_for_selector("#send:enabled")
             assert not page.is_visible("#side")
+        check_activity(page, "Review the total and delivery time")
         page.get_by_text("Yes", exact=True).click()
         page.wait_for_selector("text=● PLACED")
         page.wait_for_selector("#send:enabled")
+        check_activity(page, "Request order placement")
         page.fill("#q", "cancel order")
         page.click("#send")
         page.wait_for_selector("text=● CANCELLED")
+        page.wait_for_selector("#send:enabled")
+        check_activity(page, "Request cancellation")
         print(width, "passed")
     # Exercise integration and failure paths without uploading audio or downloading models.
     for answer in ["1", "place_order"]:
@@ -113,6 +130,7 @@ with sync_playwright() as p:
         return page.locator(".bubble:not(.mine)").last.inner_text()
 
     assert "Hey" in type_turn("Hey!")
+    assert page.locator("#messages .activity").count() == 0
     assert "budget" in type_turn("Bhai bahut bhook lagi hai")
     assert "matching" in type_turn("200")
     assert "fastest" in type_turn("isme se sabse jaldi konsa aayega?")

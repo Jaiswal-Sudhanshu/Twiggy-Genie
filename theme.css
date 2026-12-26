@@ -384,11 +384,26 @@ details {
 summary {
   cursor: pointer;
 }
-code {
-  display: block;
-  overflow-wrap: anywhere;
-  padding: 6px;
+.activity {
+  width: fit-content;
+  max-width: 100%;
+  margin: 5px 0;
 }
+.activity summary {
+  padding: 7px 3px;
+  font-weight: 500;
+}
+.activity summary:hover,
+.activity[open] summary,
+.activity li::marker {
+  color: var(--gold);
+}
+.activity ol {
+  margin: 0 0 12px;
+  padding-left: 26px;
+  line-height: 1.8;
+}
+
 dialog {
   width: min(94%, 450px);
   margin: auto;
