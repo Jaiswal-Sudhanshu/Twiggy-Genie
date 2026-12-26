@@ -1,0 +1,8 @@
+{
+  "name": "twiggy-genie-preview",
+  "main": "edge/worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "build": { "command": "node edge/build.mjs" },
+  "assets": { "directory": "./edge/public" }
+}
