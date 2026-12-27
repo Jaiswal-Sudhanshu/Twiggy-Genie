@@ -87,6 +87,30 @@ with sync_playwright() as p:
         throw Error("Incorrect cancellation state");
     }""")
     print("Reduced motion and late status events passed")
+    assert not page.is_checked("#effects")
+    page.check("#effects")
+    page.wait_for_function("soundContext?.state === 'running'")
+    page.evaluate("""() => {
+      const sounds = new Set();
+      for (const stage of [...stages, 'CANCELLED']) {
+        const samples = renderEffect(soundContext, stage).getChannelData(0);
+        const peak = samples.reduce((v, x) => Math.max(v, Math.abs(x)), 0);
+        if (!(peak > .01 && peak < 1)) throw Error(stage);
+        sounds.add(samples.filter(x => x !== 0).length);
+      }
+      if (sounds.size !== 6) throw Error("Duplicate sound");
+      let count = 0;
+      const create = soundContext.createBufferSource.bind(soundContext);
+      soundContext.createBufferSource = () => { count++; return create(); };
+      const order = {order_id: 'sound-test', total: 286};
+      showOrder(order, 'PLACED');
+      showOrder(order, 'PLACED');
+      showOrder(order, 'ACCEPTED');
+      if (count !== 2) throw Error("Unexpected playback count " + count);
+    }""")
+    page.uncheck("#effects")
+    assert page.evaluate("soundContext === null")
+    print("Six sound effects, duplicate suppression and mute passed")
     # Exercise integration and failure paths without uploading audio or downloading models.
     for answer in ["1", "place_order"]:
         page = b.new_page(viewport={"width": 360, "height": 800})

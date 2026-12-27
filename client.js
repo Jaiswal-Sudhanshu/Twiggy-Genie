@@ -115,6 +115,86 @@ async function events(r, handle) {
     }
   }
 }
+// Sound is opt-in for this tab. Generate short effects locally, without audio files.
+const AudioEngine = window.AudioContext || window.webkitAudioContext;
+let soundContext;
+function renderEffect(ctx, state) {
+  const rate = ctx.sampleRate;
+  const buffer = ctx.createBuffer(1, Math.ceil(rate * 0.95), rate);
+  const samples = buffer.getChannelData(0);
+  // Each pulse fades in and out to avoid clicks. Zero frequency produces noise.
+  function pulse(start, duration, hz, endHz, gain) {
+    const offset = Math.round(start * rate);
+    let phase = 0;
+    for (let i = 0; i < duration * rate; i++) {
+      const t = i / rate;
+      const fraction = t / duration;
+      phase += 2 * Math.PI * (hz + (endHz - hz) * fraction) / rate;
+      const wave = hz ? Math.sin(phase) : Math.random() * 2 - 1;
+      samples[offset + i] += gain * wave * Math.min(1, t * 300) * (1 - fraction) ** 2;
+    }
+  }
+  switch (state) {
+    case "PLACED": // Printer rollers
+      for (const t of [0, .07, .14, .35, .42, .62]) {
+        pulse(t, .06, 360, 160, .085);
+        pulse(t, .05, 0, 0, .055);
+      }
+      break;
+    case "ACCEPTED": // Service bell with metallic overtones
+      pulse(.12, .8, 1100, 1100, .085);
+      pulse(.12, .35, 2630, 2630, .026);
+      break;
+    case "PREPARING": // Bubbles
+      for (const [t, hz] of [[0, 290], [.16, 430], [.38, 340], [.58, 510]])
+        pulse(t, .135, hz, hz * 2.3, .09);
+      break;
+    case "OUT_FOR_DELIVERY": // Passing scooter
+      pulse(0, .83, 105, 290, .1);
+      pulse(.06, .74, 215, 560, .042);
+      pulse(.2, .6, 0, 0, .035);
+      break;
+    case "DELIVERED": // Doorbell
+      pulse(0, .65, 830, 830, .115);
+      pulse(.31, .62, 620, 620, .11);
+      break;
+    case "CANCELLED": // Paper tearing, then the cancellation stamp
+      for (let i = 0; i < 11; i++) pulse(.17 + i * .029, .052, 0, 0, .07);
+      pulse(.56, .19, 195, 65, .15);
+  }
+  return buffer;
+}
+function soundUnavailable() {
+  $("effects").checked = false;
+  $("voiceStatus").textContent = "Order sounds unavailable. Follow updates in chat.";
+}
+$("effects").parentElement.hidden = !AudioEngine;
+$("effects").onchange = async () => {
+  try {
+    if (!$("effects").checked) {
+      const old = soundContext;
+      soundContext = null;
+      await old?.close();
+      return;
+    }
+    soundContext = new AudioEngine();
+    await soundContext.resume();
+  } catch {
+    soundUnavailable();
+  }
+};
+function playEffect(state) {
+  if (!$("effects").checked || soundContext?.state !== "running" || document.hidden) return;
+  try {
+    const source = soundContext.createBufferSource();
+    source.buffer = renderEffect(soundContext, state);
+    source.connect(soundContext.destination);
+    source.start();
+  } catch {
+    soundUnavailable();
+  }
+}
+
 const stages = [
   "PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED",
 ];
@@ -187,6 +267,7 @@ function showOrder(order, state = order.status) {
   el.replaceChildren();
   if (state === "CANCELLED") $("messages").append(el);
   parcel(el, state);
+  playEffect(state);
   const info = add(el, "div", "", "tracking-copy");
   add(info, "b", "● " + state.replaceAll("_", " ") + " · ₹" + order.total);
   add(info, "small", statusCopy[state]);
@@ -545,7 +626,7 @@ $("prompts").onclick = () => {
   $("scroll").scrollTop = open ? $("scroll").scrollHeight : 0;
 };
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-$("speech").hidden = !Recognition && !window.speechSynthesis;
+$("speech").hidden = !Recognition && !window.speechSynthesis && !AudioEngine;
 $("speak").parentElement.hidden = !window.speechSynthesis;
 if (Recognition) {
   $("mic").hidden = false;
