@@ -24,7 +24,7 @@ def decline(message):
     return say("unavailable", message)
 
 
-async def respond(text, confirmation, emit, choice=None):
+async def respond(text, confirmation, emit, choice=None, cancel_target=None):
     request_text, greeting = opening(text)
     if greeting:
         return say(
@@ -32,6 +32,8 @@ async def respond(text, confirmation, emit, choice=None):
             greeting,
             actions=["Show meals under ₹200", "Show fastest meals"],
         )
+    if cancel_target and declines(request_text):
+        return say("paused", "I’ll leave your order as it is.")
     if declines(request_text):
         # A refusal invalidates any pending approval, without changing cart items.
         with co.db() as c:
@@ -155,7 +157,20 @@ async def respond(text, confirmation, emit, choice=None):
             "stopped",
             "I left your cart and orders unchanged. Review the cart before ordering.",
         )
-    if s in (
+    # The browser sends the displayed order ID for one turn only. It is
+    # never a purchase credential. The tool also checks ownership and time.
+    cancelling = cancel_target and request_text in {
+        "yes", "yes please", "yes cancel", "yes cancel it", "confirm", "haan", "ha",
+    }
+    if request_text in ("ok", "okay"):
+        if cancel_target:
+            return say("clarify", "Cancel this order? Reply yes or no.",
+                       cancel_target=cancel_target, actions=["Yes", "No"])
+        if confirmation:
+            return say("clarify", "Please review the cart again before ordering.",
+                       actions=["Preview order"])
+        return say("paused", "Okay. I’m here if you need anything else.")
+    if not cancelling and s in (
         "yes",
         "confirm",
         "haan",
@@ -166,8 +181,13 @@ async def respond(text, confirmation, emit, choice=None):
     ):
         if text.lower().strip(" .!?") != s:
             return ask("Please review the cart and reply with just “yes” to confirm.")
+        if cancel_target:
+            return ask("Please type cancel to review cancellation again.")
         if not confirmation or confirmation != u["confirmation"]:
-            return ask("Please preview your cart first. Ready to review?")
+            if json.loads(u["cart"]):
+                return say("clarify", "Select Preview order to review your current cart.", actions=["Preview order"])
+            return say("clarify", "There’s no pending request. What would you like to do?",
+                       actions=["Track order"] if last else ["Show meals"])
         try:
             order = await call(
                 "place_order",
@@ -187,23 +207,39 @@ async def respond(text, confirmation, emit, choice=None):
             f"Order placed for ₹{order['total']}. I’ll track it here.",
             order=order,
         )
-    if re.search(r"\b(track|status|cancel)\b|where is my order", s):
+    if cancelling or re.search(r"\b(track|status|cancel)\b|where is my order", s):
+        cancel = cancelling or "cancel" in s
+        if cancel and confirmation and confirmation == u["confirmation"] and not cancelling and request_text == "cancel":
+            with co.db() as c:
+                c.execute(
+                    "UPDATE users SET confirmation=NULL,waiting=0 WHERE id=? AND confirmation=?",
+                    (co.uid.get(), confirmation),
+                )
+            return say("stopped", "Checkout stopped. Your cart and existing orders are unchanged.")
         if not last:
             return decline("There is no order yet.")
-        if "cancel" in s and request_text not in (
-            "cancel order",
-            "cancel my order",
-            "cancel last order",
-            "order cancel kar do",
-            "mera order cancel kar do",
-            "order cancel karo",
-            "mera order cancel karo",
-        ):
-            return ask("Do you mean cancel my order?")
-        order = await call(
-            "cancel_order" if "cancel" in s else "track_order", order_id=last["id"]
-        )
-        return say("status", order["status"].replace("_", " "), order=order)
+        if cancel:
+            if cancel_target and cancel_target != last["id"]:
+                return decline("Your latest order changed. Check Orders before cancelling again.")
+            state = co.status(last)
+            if state == "CANCELLED":
+                return say("paused", "This order is already cancelled.")
+            if state not in co.stages[:2]:
+                return decline(f"Your order is {state.lower().replace('_', ' ')}. Cancellation closes when cooking starts.")
+            if not cancelling and request_text not in (
+                "cancel order", "cancel my order", "cancel last order",
+                "order cancel kar do", "mera order cancel kar do",
+                "order cancel karo", "mera order cancel karo",
+            ):
+                receipt = json.loads(last["receipt"])
+                restaurant = receipt["items"][0]["restaurant_name"]
+                return say(
+                    "clarify",
+                    f"Cancel your ₹{receipt['total']} order from {restaurant}? Reply yes or no.",
+                    cancel_target=last["id"], actions=["Yes", "No"],
+                )
+        order = await call("cancel_order" if cancel else "track_order", order_id=last["id"])
+        return say("status", "Order cancelled." if cancel else order["status"].replace("_", " "), order=order)
     cart = await call("view_cart")
     lines = cart["items"]
     if s in (

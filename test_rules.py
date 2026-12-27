@@ -281,6 +281,30 @@ class Rules(unittest.TestCase):
         self.assertNotIn("description", co.restaurants["R007"])
         self.assertNotIn("IMPORTANT", self.tool("search_restaurants").text)
 
+    def test_cancel_context(self):
+        self.tool("add_to_cart", dish_id="D0001")
+        key = self.tool("preview_order").json()["confirmation_id"]
+        order = self.tool("place_order", confirmation_id=key).json()
+        prompt, _ = chat(self.c, "cancel")
+        target = prompt["cancel_target"]
+        self.assertEqual(target, order["order_id"])
+        self.assertEqual(chat(self.c, "no", cancel_target=target)[1], [])
+        self.assertEqual(chat(self.c, "ok", cancel_target=target)[0]["cancel_target"], target)
+        self.assertEqual(chat(self.c, "yes", cancel_target="0"*20)[1], [])
+        result, calls = chat(self.c, "yes", cancel_target=target)
+        self.assertEqual(calls, ["cancel_order"])
+        self.assertEqual(result["order"]["status"], "CANCELLED")
+        self.assertEqual(chat(self.c, "ok")[1], [])
+        self.assertEqual(chat(self.c, "yes")[1], [])
+        self.assertEqual(len(self.c.get("/api/orders").json()), 1)
+
+    def test_cancel_checkout(self):
+        self.tool("add_to_cart", dish_id="D0001")
+        key = self.tool("preview_order").json()["confirmation_id"]
+        self.assertEqual(chat(self.c, "cancel", confirmation_id=key)[0]["kind"], "stopped")
+        self.assertTrue(self.tool("place_order", confirmation_id=key).is_error)
+        self.assertFalse(self.c.get("/api/orders").json())
+
     def test_repeat_receipt(self):
         self.fresh(budget=1800)
         self.tool("add_to_cart", dish_id="D0001", quantity=2)

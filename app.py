@@ -330,6 +330,7 @@ async def events(key: str):
 class Message(BaseModel):
     text: str = Field(min_length=1, max_length=500)
     confirmation_id: str | None = None
+    cancel_target: str | None = Field(None, pattern=r"^[a-f0-9]{20}$")
     choice: str | None = Field(None, pattern=r"^D[0-9]{4}$")
 
 
@@ -341,7 +342,7 @@ async def chat(msg: Message):
         async def work():
             try:
                 result = await respond(
-                    msg.text, msg.confirmation_id, q.put_nowait, msg.choice
+                    msg.text, msg.confirmation_id, q.put_nowait, msg.choice, msg.cancel_target
                 )
             except (ToolError, ValueError) as exc:
                 result = {"kind": "error", "message": str(exc)[:220]}

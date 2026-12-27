@@ -1,4 +1,5 @@
 const $ = (id) => document.getElementById(id);
+let cancelTarget = null;
 let key = null,
   busy = false;
 function add(parent, tag, text, cls = "") {
@@ -55,7 +56,7 @@ async function refresh() {
             quantity: d.quantity + delta,
             mode: "set",
           });
-          key = null;
+          key = cancelTarget = null;
           document
             .querySelectorAll("#messages button")
             .forEach((b) => b.remove());
@@ -385,6 +386,8 @@ function activity(parent) {
 async function send(text, choice = null, label = text) {
   if (busy || !text.trim()) return;
   busy = true;
+  const target = cancelTarget;
+  cancelTarget = null;
   menuContext = null;
   closeDrawer();
   document.querySelector("article").classList.add("started");
@@ -402,7 +405,7 @@ async function send(text, choice = null, label = text) {
     await events(
       await api(
         "chat",
-        { text, choice, confirmation_id: choice ? null : key },
+        { text, choice, confirmation_id: choice || target ? null : key, cancel_target: choice ? null : target },
         "POST",
         true,
       ),
@@ -438,6 +441,7 @@ async function send(text, choice = null, label = text) {
               };
           }
 
+          cancelTarget = r.cancel_target || null;
           key = r.preview?.confirmation_id || r.confirmation_id || null;
           if (key) {
             const actions = add(reply, "div", ""),
@@ -506,17 +510,30 @@ $("profile").onsubmit = async (e) => {
     alert(e.message);
   }
 };
+function showAuth(signup) {
+  const title = signup ? "Sign up" : "Log in";
+  $("authTitle").textContent = $("authSubmit").textContent = title;
+  $("authSubmit").value = signup ? "signup" : "login";
+  $("switchAuth").textContent = signup ? "Log in" : "Sign up";
+  const password = $("credentials").elements.password;
+  password.autocomplete = signup ? "new-password" : "current-password";
+  password.value = "";
+  if (!$("auth").open) $("auth").showModal();
+  $("credentials").elements.email.focus();
+}
+$("signup").onclick = () => showAuth(true);
+$("switchAuth").onclick = () => showAuth($("authSubmit").value === "login");
 $("login").onclick = async () => {
   if (registered) {
     await api("logout", {});
     sessionStorage.removeItem("account");
     location.reload();
-  } else $("auth").showModal();
+  } else showAuth(false);
 };
 $("credentials").onsubmit = async (e) => {
   e.preventDefault();
   try {
-    await api(e.submitter.value, Object.fromEntries(new FormData(e.target)));
+    await api($("authSubmit").value, Object.fromEntries(new FormData(e.target)));
 
     location.reload();
   } catch (e) {
@@ -637,7 +654,8 @@ async function start() {
     await api("guest", {});
   }
   const p = await api("profile");
-  $("login").textContent = registered ? "Sign out" : "Sign in";
+  $("login").textContent = registered ? "Log out" : "Log in";
+  $("signup").hidden = registered;
   $("profileBtn").textContent = "" + p.city + " ▾";
   $("prefs").textContent = p.city + " · " + p.diet + " · ₹" + p.budget;
   $("avoid").textContent = p.allergens.length

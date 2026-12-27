@@ -1434,3 +1434,10 @@ h1 {
 }
 #invoice .row { display: grid; grid-template-columns: auto 1fr; }
 #printBill { grid-column: 1 / -1; }
+@media (max-width: 660px) {
+  header { padding-inline: 2%; gap: 4px; }
+  nav { min-width: 0; gap: 3px; }
+  nav button { font-size: 12px; padding-inline: 6px; white-space: nowrap; }
+  #profileBtn { overflow: hidden; text-overflow: ellipsis; min-width: 36px; }
+  #theme, #login, #signup, #ordersBtn { flex-shrink: 0; }
+}

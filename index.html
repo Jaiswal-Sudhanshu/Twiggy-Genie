@@ -13,7 +13,8 @@
         <button id="theme" aria-label="Switch to light theme">☀</button>
         <button id="ordersBtn" aria-haspopup="dialog">Orders</button>
         <button id="profileBtn">Preferences</button
-        ><button id="login">Sign in</button>
+        ><button id="login">Log in</button>
+        <button id="signup" class="primary">Sign up</button>
       </nav>
     </header>
     <main>
@@ -277,13 +278,13 @@
         <br /><button class="primary">Save and reset cart restrictions</button>
       </form>
     </dialog>
-    <dialog id="auth">
+    <dialog id="auth" aria-labelledby="authTitle">
       <div class="row">
-        <h2>Your account</h2>
+        <h2 id="authTitle">Log in</h2>
         <button class="close" type="button">Close</button>
       </div>
       <form id="credentials">
-        <label>Email<input type="email" required name="email" /></label
+        <label>Email<input type="email" autocomplete="email" required name="email" /></label
         ><label
           >Password<input
             type="password"
@@ -292,12 +293,12 @@
             minlength="8"
         /></label>
         <p class="muted">
-          Signing in switches from this temporary cart to your account.
+          Guest orders and cart items won’t transfer. Use at least 8 characters for your password.
         </p>
         <br />
         <div class="row">
-          <button value="login" class="primary">Sign in</button
-          ><button value="signup">Create account</button>
+          <button id="authSubmit" value="login" class="primary">Log in</button>
+          <button id="switchAuth" type="button">Sign up</button>
         </div>
       </form>
     </dialog>

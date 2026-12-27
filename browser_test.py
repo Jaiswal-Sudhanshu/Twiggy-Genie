@@ -27,6 +27,10 @@ with sync_playwright() as p:
         page.goto(sys.argv[1])
         page.wait_for_selector("#prefs:not(:empty)", state="attached")
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        for action in ("signup", "login"):
+            page.click("#" + action)
+            assert page.locator("#authSubmit").get_attribute("value") == action
+            page.click("#auth .close")
         page.screenshot(path=f"/tmp/home{width}.png")
         page.locator(".choices button").first.click()
         page.wait_for_selector(".bubble button")
@@ -53,8 +57,13 @@ with sync_playwright() as p:
         page.wait_for_selector("#send:enabled")
         assert page.locator(".tracking[data-state=PLACED] .ticket-paper").count() == 1
         check_activity(page, "Request order placement")
-        page.fill("#q", "cancel order")
+        page.fill("#q", "cancel" if width == 390 else "cancel order")
         page.click("#send")
+        if width == 390:
+            page.wait_for_selector("text=Reply yes or no.")
+            page.wait_for_selector("#send:enabled")
+            page.fill("#q", "yes")
+            page.click("#send")
         page.wait_for_selector("text=● CANCELLED")
         page.wait_for_selector("#send:enabled")
         assert page.locator(".tracking").count() == 1
