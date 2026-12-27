@@ -47,16 +47,46 @@ with sync_playwright() as p:
             page.wait_for_selector("#send:enabled")
             assert not page.is_visible("#side")
         check_activity(page, "Review the total and delivery time")
+        assert page.locator(".receipt .food").count() and not page.locator(".tracking").count()
         page.get_by_text("Yes", exact=True).click()
         page.wait_for_selector("text=● PLACED")
         page.wait_for_selector("#send:enabled")
+        assert page.locator(".tracking[data-state=PLACED] .ticket-paper").count() == 1
         check_activity(page, "Request order placement")
         page.fill("#q", "cancel order")
         page.click("#send")
         page.wait_for_selector("text=● CANCELLED")
         page.wait_for_selector("#send:enabled")
+        assert page.locator(".tracking").count() == 1
+        assert page.locator(".tracking[data-state=CANCELLED] .seal").count() == 1
+        assert not page.locator(".tracking .progress").count()
         check_activity(page, "Request cancellation")
         print(width, "passed")
+    # Render server states without sending another checkout request.
+    page.emulate_media(reduced_motion="reduce")
+    page.evaluate("""() => {
+      const order = {order_id: 'motion-test', total: 286};
+      for (const state of stages) {
+        showOrder(order, state);
+        const card = tracking.get(order.order_id);
+        const art = {PLACED: ".ticket-paper", ACCEPTED: ".bell-dome",
+          PREPARING: ".pot-lid", OUT_FOR_DELIVERY: ".courier", DELIVERED: ".doorstep"};
+        if (art[state] && !card.querySelector(art[state]))
+          throw Error("Missing stage illustration " + state);
+        if (card.dataset.state !== state || card.getAnimations({subtree:true}).length)
+          throw Error("Incorrect reduced-motion status " + state);
+      }
+      showOrder(order, "PLACED");
+      if (tracking.get(order.order_id).dataset.state !== "DELIVERED")
+        throw Error("Late event reverted the order");
+      const cancelled = {order_id: 'cancel-test', total: 286};
+      showOrder(cancelled, "CANCELLED");
+      showOrder(cancelled, "PREPARING");
+      const card = tracking.get(cancelled.order_id);
+      if (!card.querySelector(".void-slip") || card.dataset.state !== "CANCELLED" || card.getAnimations({subtree:true}).length)
+        throw Error("Incorrect cancellation state");
+    }""")
+    print("Reduced motion and late status events passed")
     # Exercise integration and failure paths without uploading audio or downloading models.
     for answer in ["1", "place_order"]:
         page = b.new_page(viewport={"width": 360, "height": 800})
