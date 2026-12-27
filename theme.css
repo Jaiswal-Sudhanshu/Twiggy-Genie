@@ -1345,3 +1345,4 @@ h1 {
 }
 @keyframes spin-wheel { from { transform: rotate(-420deg); } }
 @keyframes tear { 0%, 30% { transform: none; } }
+#speech { flex-wrap: wrap; gap: 2px 6px; }
