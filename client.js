@@ -30,6 +30,7 @@ async function api(path, data, method = data ? "POST" : "GET", stream = false) {
 function end() {
   $("scroll").scrollTop = $("scroll").scrollHeight;
 }
+let previousCart;
 async function refresh() {
   const c = await api("tools/view_cart", {});
   $("items").replaceChildren();
@@ -67,14 +68,18 @@ async function refresh() {
   }
   if (!document.querySelector("article").classList.contains("started"))
     discover();
-  if (
-    $("total").textContent !== "₹" + c.total &&
-    !matchMedia("(prefers-reduced-motion: reduce)").matches
-  )
-    $("count").animate(
-      [{ transform: "scale(1.15)" }, { transform: "scale(1)" }],
-      { duration: 300 },
-    );
+  const signature = c.items.map(d => d.id + ":" + d.quantity).join(",");
+  if (previousCart !== undefined && signature !== previousCart &&
+      !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    for (const id of ["count", "total", "mobileCart"]) {
+      $(id).animate([
+        { transform: "perspective(400px) rotateX(-25deg) translateY(4px)" },
+        { transform: "perspective(400px) rotateX(6deg) translateY(-2px)" },
+        { transform: "none" },
+      ], { duration: 330, easing: "ease-out" });
+    }
+  }
+  previousCart = signature;
   $("count").textContent = count + " item" + (count === 1 ? "" : "s");
   $("empty").hidden = count > 0;
   $("total").textContent = "₹" + c.total;
@@ -110,45 +115,96 @@ async function events(r, handle) {
     }
   }
 }
+const stages = [
+  "PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED",
+];
+const statusCopy = {
+  PLACED: "Waiting for the restaurant",
+  ACCEPTED: "The restaurant confirmed your order",
+  PREPARING: "Cooking your meal",
+  OUT_FOR_DELIVERY: "Your meal is on its way",
+  DELIVERED: "Enjoy your meal!",
+  CANCELLED: "Your order has been cancelled.",
+};
+
+function parcel(parent, state) {
+  const scene = add(parent, "div", "", "parcel-scene");
+  scene.setAttribute("aria-hidden", "true");
+  if (state === "PLACED") {
+    add(scene, "span", "", "printer");
+    const slot = add(scene, "span", "", "ticket-slot");
+    add(slot, "span", "", "ticket-paper");
+    return;
+  }
+  if (state === "ACCEPTED") {
+    add(scene, "span", "", "bell-base");
+    add(scene, "span", "", "bell-dome");
+    add(scene, "span", "", "bell-ring");
+    add(scene, "span", "", "seal");
+    return;
+  }
+  if (state === "CANCELLED") {
+    const slip = add(scene, "div", "", "void-slip");
+    for (const half of ["upper", "lower"])
+      add(slip, "span", "", "ticket-paper " + half);
+    add(scene, "span", "", "seal");
+    return;
+  }
+  if (state === "PREPARING" || state === "OUT_FOR_DELIVERY") {
+    for (let i = 0; i < 3; i++) add(scene, "span", "", "trail");
+    if (state === "PREPARING") {
+      add(scene, "span", "", "stew-pot");
+      add(scene, "span", "", "pot-lid");
+    } else {
+      const bike = add(scene, "div", "", "courier");
+      for (const part of ["wheel rear", "wheel forward", "footboard", "mudguard",
+        "motor", "saddle", "steering", "cargo"])
+        add(bike, "span", "", part);
+    }
+    return;
+  }
+  add(scene, "span", "", "doorstep");
+  const bag = add(scene, "div", "", "parcel");
+  for (const side of ["front", "right", "left", "top", "base", "back"])
+    add(bag, "span", "", side);
+  add(bag, "span", "", "handle");
+  for (let i = 0; i < 6; i++)
+    add(scene, "span", "", "spark").style.setProperty("--angle", i * 60 + "deg");
+  add(scene, "span", "", "seal");
+}
+
+// A chat response can beat its SSE event. Keep one card per order and
+// ignore duplicate, out-of-order or post-cancellation updates.
+const tracking = new Map();
+function showOrder(order, state = order.status) {
+  if (!Object.hasOwn(statusCopy, state)) return;
+  const el = tracking.get(order.order_id) || add($("messages"), "div", "", "bubble tracking");
+  const previous = el.dataset.state;
+  if (previous === "CANCELLED" || previous === "DELIVERED" ||
+      (state !== "CANCELLED" && stages.indexOf(state) <= stages.indexOf(previous))) return;
+  tracking.set(order.order_id, el);
+  el.dataset.state = state;
+  el.replaceChildren();
+  if (state === "CANCELLED") $("messages").append(el);
+  parcel(el, state);
+  const info = add(el, "div", "", "tracking-copy");
+  add(info, "b", "● " + state.replaceAll("_", " ") + " · ₹" + order.total);
+  add(info, "small", statusCopy[state]);
+  if (state !== "CANCELLED") {
+    const progress = add(info, "div", "", "progress");
+    stages.forEach((stage, i) => {
+      const dot = add(progress, "i", "", i <= stages.indexOf(state) ? "done" : "");
+      dot.title = stage.replaceAll("_", " ");
+    });
+  }
+  if (el === $("messages").lastElementChild) end();
+}
+
 async function watch(order) {
-  const el = add($("messages"), "div", "", "bubble");
+  showOrder(order);
   await events(
     await api("orders/" + order.order_id + "/events", null, "GET", true),
-    (s) => {
-      el.textContent = "● " + s.replaceAll("_", " ") + " · ₹" + order.total;
-      const progress = add(el, "div", "", "progress");
-      const stages = [
-        "PLACED",
-        "ACCEPTED",
-        "PREPARING",
-        "OUT_FOR_DELIVERY",
-        "DELIVERED",
-      ];
-      if (s === "CANCELLED") progress.remove();
-      else
-        add(
-          el,
-          "small",
-          [
-            "Waiting for the restaurant",
-            "Order accepted",
-            "Cooking your meal",
-            "On the way",
-            "Enjoy your meal",
-          ][stages.indexOf(s)],
-        );
-      if (s !== "CANCELLED")
-        stages.forEach((stage, i) => {
-          const dot = add(
-            progress,
-            "i",
-            "",
-            i <= stages.indexOf(s) ? "done" : "",
-          );
-          dot.title = stage;
-        });
-      end();
-    },
+    (state) => showOrder(order, state),
   );
 }
 // Follow-ups refer only to the most recent visible list in this tab.
@@ -284,7 +340,10 @@ async function send(text, choice = null, label = text) {
             speechSynthesis.speak(speech);
           }
           reply.classList.remove("pending");
-          if (r.preview) r.preview.items.forEach((d) => dishCard(reply, d));
+          if (r.preview) {
+            reply.classList.add("receipt");
+            r.preview.items.forEach((d) => dishCard(reply, d));
+          }
           if (r.choices) showChoices(reply, r, text);
           if (r.evidence) add(reply, "p", r.evidence, "evidence");
           if (r.actions) {
@@ -313,6 +372,7 @@ async function send(text, choice = null, label = text) {
                 } else alert("Please review the current cart first.");
               };
           }
+          if (r.kind === "status" && r.order) showOrder(r.order);
           if (r.kind === "placed")
             watch(r.order).catch(() =>
               add(reply, "small", " Ask for status to refresh."),
