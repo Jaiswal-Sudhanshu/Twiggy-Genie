@@ -61,6 +61,19 @@ with sync_playwright() as p:
         assert page.locator(".tracking[data-state=CANCELLED] .seal").count() == 1
         assert not page.locator(".tracking .progress").count()
         check_activity(page, "Request cancellation")
+        page.evaluate("""() => {
+          const order = {order_id: 'ride-test', total: 286};
+          showOrder(order, 'OUT_FOR_DELIVERY');
+          const card = tracking.get(order.order_id);
+          for (const [selector, count] of [['.wheel', 2], ['.trail', 3]]) {
+            const parts = card.querySelectorAll(selector);
+            if (parts.length !== count || [...parts].some(part =>
+              getComputedStyle(part).animationIterationCount !== 'infinite'))
+              throw Error("Missing continuous motion: " + selector);
+          }
+          showOrder(order, 'DELIVERED');
+          if (card.querySelector('.courier, .trail')) throw Error("Scooter still running");
+        }""")
         print(width, "passed")
     # Render server states without sending another checkout request.
     page.emulate_media(reduced_motion="reduce")
