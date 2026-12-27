@@ -21,6 +21,12 @@ python evaluate.py https://twiggy-genie-ivwm.onrender.com
 
 A simulated food-ordering assistant with eight typed MCP tools, 120 restaurants and 3,000 dishes across six cities. No payments, real deliveries or external model keys. Use fictional addresses.
 
+## Orders and receipts
+
+Sign in before ordering to keep your history across sessions. Guest orders belong to the temporary guest account and do not transfer on sign-in. Open **Orders** for newest-first history, then **View invoice** to download an offline HTML copy or print to PDF. Cancelled orders have a void record. All amounts are simulated.
+
+**Order again** restores a delivered order into an empty cart. The server checks ownership and validates all items at current prices against the current profile and limits in one transaction. Genie then previews the cart for fresh approval. The original receipt stays unchanged. The browser uses authenticated GET `/api/orders?offset=0` (ten records per page) and POST `/api/orders/{key}/reorder`. The eight MCP tools retain their original contracts.
+
 ## Run locally
 
 Use Python 3.12 in the repository root. Install in an activated virtual environment.

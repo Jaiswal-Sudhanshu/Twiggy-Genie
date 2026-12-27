@@ -287,15 +287,23 @@ async def picks(veg: bool = False, cap: int = 100000, fast: bool = False):
 
 
 @app.get("/api/orders")
-def history():
+def history(offset: int = 0):
     with co.db() as c:
         return [
-            dict(json.loads(r["receipt"]), order_id=r["id"], status=co.status(r))
+            dict(json.loads(r["receipt"]), order_id=r["id"], status=co.status(r), created=r["created"])
             for r in c.execute(
-                "SELECT * FROM orders WHERE owner=? ORDER BY created DESC LIMIT 10",
-                (co.uid.get(),),
+                "SELECT * FROM orders WHERE owner=? ORDER BY created DESC, id DESC LIMIT 10 OFFSET ?",
+                (co.uid.get(), max(0, min(offset, 2**63 - 1))),
             )
         ]
+
+
+@app.post("/api/orders/{key}/reorder")
+def repeat_order(key: str):
+    try:
+        return co.reorder(key)
+    except ValueError as error:
+        raise HTTPException(409, str(error)) from error
 
 
 @app.get("/api/orders/{key}/events")

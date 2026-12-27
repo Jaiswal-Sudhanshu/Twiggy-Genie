@@ -281,6 +281,30 @@ class Rules(unittest.TestCase):
         self.assertNotIn("description", co.restaurants["R007"])
         self.assertNotIn("IMPORTANT", self.tool("search_restaurants").text)
 
+    def test_repeat_receipt(self):
+        self.fresh(budget=1800)
+        self.tool("add_to_cart", dish_id="D0001", quantity=2)
+        before = self.tool("preview_order").json()
+        order = self.tool("place_order", confirmation_id=before["confirmation_id"]).json()
+        url = "/api/orders/" + order["order_id"] + "/reorder"
+        self.assertEqual(self.c.post(url).status_code, 409)
+        with co.db() as db:
+            db.execute("UPDATE orders SET created=created-90")
+        original = self.c.headers["Authorization"]
+        self.fresh()
+        self.assertEqual(self.c.get("/api/orders").json(), [])
+        self.assertEqual(self.c.post(url).status_code, 409)
+        self.c.headers["Authorization"] = original
+        self.c.put("/api/profile", json={"budget": 100})
+        self.assertEqual(self.c.post(url).status_code, 409)
+        self.assertEqual(self.tool("view_cart").json()["items"], [])
+        self.c.put("/api/profile", json={"budget": 1800})
+        self.assertEqual(self.c.post(url).json()["items"], before["items"])
+        self.assertEqual(self.c.post(url).status_code, 409)
+        self.assertTrue(self.tool("place_order", confirmation_id=before["confirmation_id"]).is_error)
+        self.assertEqual(len(self.c.get("/api/orders").json()), 1)
+        self.assertEqual(self.c.get("/api/orders?offset=1").json(), [])
+
     def test_high_value_chat(self):
         self.fresh(budget=5000)
         self.tool("add_to_cart", dish_id="D0001", quantity=7)
