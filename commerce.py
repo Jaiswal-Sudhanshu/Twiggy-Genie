@@ -488,6 +488,23 @@ def place_order(confirmation_id: str, confirm_high_value: bool = False) -> Order
     raise ValueError("Second approval required above ₹2000. Ask the user again.")
 
 
+def reorder(key):
+    """Restore a delivered receipt atomically, using today's catalogue and limits."""
+    with db() as c:
+        row = find_order(c, key)
+        if status(row) != "DELIVERED":
+            raise ValueError("Only delivered orders can be repeated.")
+        if json.loads(current(c)["cart"]):
+            raise ValueError("Your cart already has items. Finish or empty it first.")
+        cart = {i["id"]: i["quantity"] for i in json.loads(row["receipt"])["items"]}
+        result = summary(cart, profile(c), active_limits(c))
+        c.execute(
+            "UPDATE users SET cart=?,confirmation=NULL,waiting=0 WHERE id=?",
+            (json.dumps(cart), uid.get()),
+        )
+        return result
+
+
 def find_order(c, key):
     row = c.execute(
         "SELECT * FROM orders WHERE id=? AND owner=?", (key, uid.get())

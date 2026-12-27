@@ -61,8 +61,17 @@ with sync_playwright() as p:
         assert page.locator(".tracking[data-state=CANCELLED] .seal").count() == 1
         assert not page.locator(".tracking .progress").count()
         check_activity(page, "Request cancellation")
+        page.click("#ordersBtn")
+        page.click("text=View record")
+        assert "Void" in page.inner_text("#bill")
+        assert not page.is_visible("#orderList .primary")
+        page.click("#invoice .close")
+        page.click("#pastOrders .close")
         page.evaluate("""() => {
           const order = {order_id: 'ride-test', total: 286};
+          showOrder(order, 'PREPARING');
+          if (tracking.get(order.order_id).querySelectorAll('.trail').length !== 3)
+            throw Error("Missing steam");
           showOrder(order, 'OUT_FOR_DELIVERY');
           const card = tracking.get(order.order_id);
           for (const [selector, count] of [['.wheel', 2], ['.trail', 3]]) {

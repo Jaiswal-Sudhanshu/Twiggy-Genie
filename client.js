@@ -264,6 +264,8 @@ function showOrder(order, state = order.status) {
       (state !== "CANCELLED" && stages.indexOf(state) <= stages.indexOf(previous))) return;
   tracking.set(order.order_id, el);
   el.dataset.state = state;
+  for (const card of $("orderList").children)
+    if (card.dataset.id === order.order_id) card.updateStatus(state);
   el.replaceChildren();
   if (state === "CANCELLED") $("messages").append(el);
   parcel(el, state);
@@ -521,6 +523,112 @@ $("credentials").onsubmit = async (e) => {
     alert(e.message);
   }
 };
+// Build the invoice from the original receipt, even if menu prices change.
+function invoiceFor(order, date) {
+  const bill = $("bill");
+  bill.replaceChildren();
+  add(bill, "strong", "✦ Twiggy Genie");
+  add(bill, "h2", order.status === "CANCELLED" ? "Cancelled · Void" : "Order invoice");
+  add(bill, "b", order.items[0].restaurant_name);
+  add(bill, "p", date + " · " + order.status.replaceAll("_", " "));
+  add(bill, "small", "Order #" + order.order_id);
+  const table = add(bill, "table", "");
+  const head = table.createTHead().insertRow();
+  for (const label of ["Item", "Qty", "Rate", "Amount"]) add(head, "th", label);
+  const body = table.createTBody();
+  for (const item of order.items) {
+    const row = body.insertRow();
+    for (const value of [item.name, item.quantity, "₹" + item.price, "₹" + item.quantity * item.price])
+      add(row, "td", value);
+  }
+  const total = table.createTFoot().insertRow();
+  add(total, "th", "Order total").colSpan = 3;
+  add(total, "th", "₹" + order.total);
+  add(bill, "p", "Simulated order · No payment collected · Not a tax invoice");
+  $("printBill").onclick = () => window.print();
+  $("downloadBill").onclick = () => {
+    const html = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Twiggy Genie invoice</title>' +
+      '<style>body{max-width:640px;margin:3rem auto;padding:1rem;font:16px/1.6 system-ui;color:#252322}table{width:100%;margin:2rem 0;text-align:right;border-collapse:collapse}td,th{padding:8px 3px;border-bottom:1px solid #ddd}tr>:first-child{text-align:left}</style>' + bill.outerHTML;
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([html], {type:"text/html;charset=utf-8"}));
+    link.download = "Twiggy-" + order.order_id + ".html";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  };
+  $("invoice").showModal();
+}
+
+async function repeatOrder(order, button) {
+  if (busy) return alert("Please wait for Genie to finish.");
+  button.disabled = true;
+  try {
+    await api("orders/" + order.order_id + "/reorder", {});
+    key = null;
+    $("pastOrders").close();
+    await send("Preview order", null, "Review my previous order at current prices");
+  } catch (error) {
+    alert(error.message);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function orderCard(order) {
+  const card = add($("orderList"), "div", "", "past-order");
+  card.dataset.id = order.order_id;
+  const date = new Date(order.created * 1000).toLocaleString("en-IN", {
+    timeZone:"Asia/Kolkata", dateStyle:"medium", timeStyle:"short"
+  }) + " IST";
+  add(card, "small", date);
+  const row = add(card, "div", "", "row");
+  add(row, "b", order.items[0].restaurant_name);
+  add(row, "b", "₹" + order.total);
+  add(card, "p", order.items.map(i => i.quantity + " × " + i.name).join(" · "));
+  const status = add(card, "strong", "");
+  const actions = add(card, "div", "", "row");
+  const view = add(actions, "button", "");
+  view.onclick = () => invoiceFor(order, date);
+  const repeat = add(actions, "button", "Order again", "primary");
+  repeat.onclick = () => repeatOrder(order, repeat);
+  card.updateStatus = state => {
+    order.status = state;
+    status.textContent = state.replaceAll("_", " ");
+    view.textContent = state === "CANCELLED" ? "View record" : "View invoice";
+    repeat.hidden = state !== "DELIVERED";
+  };
+  const latest = tracking.get(order.order_id)?.dataset.state;
+  card.updateStatus(latest === "CANCELLED" ||
+    (order.status !== "CANCELLED" && stages.indexOf(latest) > stages.indexOf(order.status))
+    ? latest : order.status);
+}
+
+let historyRequest = 0;
+async function loadOrders() {
+  const request = ++historyRequest;
+  const list = $("orderList");
+  $("older").hidden = true;
+  $("historyNote").textContent = "Loading orders…";
+  try {
+    const orders = await api("orders?offset=" + list.childElementCount);
+    if (request !== historyRequest) return;
+    orders.forEach(orderCard);
+    $("older").hidden = orders.length < 10;
+    $("historyNote").textContent = list.childElementCount ? "" : "Your first order will appear here.";
+  } catch (error) {
+    if (request !== historyRequest) return;
+    $("historyNote").textContent = error.message;
+    $("older").hidden = false;
+  }
+}
+$("older").onclick = loadOrders;
+$("ordersBtn").onclick = () => {
+  $("retention").textContent = registered ? "Saved to your account. Reorders use current prices." :
+    "Guest orders last only for this 24-hour session. Download a copy before signing in. Sign in before ordering to keep future orders.";
+  $("orderList").replaceChildren();
+  $("pastOrders").showModal();
+  loadOrders();
+};
+
 async function start() {
   try {
     registered = (await api("account")).registered;
@@ -538,9 +646,10 @@ async function start() {
   for (const k in p) $("profile").elements.namedItem(k).value = p[k] ?? "";
   await refresh();
   const orders = await api("orders");
-  if (orders.length && !["CANCELLED", "DELIVERED"].includes(orders[0].status)) {
+  for (const order of orders.reverse()) {
+    if (["CANCELLED", "DELIVERED"].includes(order.status)) continue;
     document.querySelector("article").classList.add("started");
-    watch(orders[0]).catch(() =>
+    watch(order).catch(() =>
       add($("messages"), "div", "Check order status to reconnect.", "bubble"),
     );
   }

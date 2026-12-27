@@ -11,6 +11,7 @@
       <div class="brand"><span class="logo">✦</span>Twiggy <em>Genie</em></div>
       <nav>
         <button id="theme" aria-label="Switch to light theme">☀</button>
+        <button id="ordersBtn" aria-haspopup="dialog">Orders</button>
         <button id="profileBtn">Preferences</button
         ><button id="login">Sign in</button>
       </nav>
@@ -183,6 +184,21 @@
         <p id="notice" role="alert"></p>
       </aside>
     </main>
+    <dialog id="pastOrders" aria-labelledby="historyTitle">
+      <div class="row"><h2 id="historyTitle">My orders</h2><button class="close">Close</button></div>
+      <small id="retention"></small>
+      <div id="orderList"></div>
+      <p id="historyNote" role="status"></p>
+      <button id="older" hidden>Load older orders</button>
+    </dialog>
+    <dialog id="invoice" aria-label="Order invoice">
+      <div id="bill"></div>
+      <div class="row">
+        <button class="close">Back</button>
+        <button id="downloadBill">Download</button>
+        <button class="primary" id="printBill">Print / Save PDF</button>
+      </div>
+    </dialog>
     <dialog id="settings">
       <div class="row">
         <h2>Preferences</h2>
